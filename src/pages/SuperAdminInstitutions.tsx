@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   saApi,
   type SAInstitution,
@@ -252,12 +253,20 @@ export function SuperAdminInstitutions() {
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Institutions</h1>
             <p className="text-sm text-slate-500 mt-1">Manage partner institutions, cohorts, and graduate access codes</p>
           </div>
-          <button
-            onClick={() => setShowNewInstitution(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition-all cursor-pointer shadow-xs"
-          >
-            <Plus className="w-4 h-4" /> New Institution
-          </button>
+          <div className="flex items-center gap-3">
+            <Link
+              to="/graduates"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-sm font-bold transition-all shadow-xs"
+            >
+              <GraduationCap className="w-4 h-4 text-emerald-600" /> View All Graduates & Stores
+            </Link>
+            <button
+              onClick={() => setShowNewInstitution(true)}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition-all cursor-pointer shadow-xs"
+            >
+              <Plus className="w-4 h-4" /> New Institution
+            </button>
+          </div>
         </div>
 
         {/* Stats Row */}

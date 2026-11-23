@@ -6,6 +6,7 @@ import { SuperAdminStores } from './pages/SuperAdminStores';
 import { SuperAdminPayments } from './pages/SuperAdminPayments';
 import { SuperAdminSettings } from './pages/SuperAdminSettings';
 import { SuperAdminInstitutions } from './pages/SuperAdminInstitutions';
+import { SuperAdminGraduates } from './pages/SuperAdminGraduates';
 import { SuperAdminLedger } from './pages/SuperAdminLedger';
 
 export default function App() {
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="stores" element={<SuperAdminStores />} />
           <Route path="payments" element={<SuperAdminPayments />} />
           <Route path="institutions" element={<SuperAdminInstitutions />} />
+          <Route path="graduates" element={<SuperAdminGraduates />} />
           <Route path="ledger" element={<SuperAdminLedger />} />
           <Route path="settings" element={<SuperAdminSettings />} />
         </Route>

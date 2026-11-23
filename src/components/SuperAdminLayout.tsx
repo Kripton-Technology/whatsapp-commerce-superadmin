@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Shield, Store, CreditCard, Settings, LogOut, LayoutDashboard, Database, GraduationCap, BookOpen } from 'lucide-react';
+import { Shield, Store, CreditCard, Settings, LogOut, LayoutDashboard, Database, GraduationCap, BookOpen, Building2 } from 'lucide-react';
 import { getSaToken, clearSaToken, saApi } from '../lib/saApi';
 
 export function SuperAdminLayout() {
@@ -32,7 +32,8 @@ export function SuperAdminLayout() {
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { path: '/stores', label: 'All Stores', icon: Store },
     { path: '/payments', label: 'Payments', icon: CreditCard },
-    { path: '/institutions', label: 'Institutions', icon: GraduationCap },
+    { path: '/institutions', label: 'Institutions', icon: Building2 },
+    { path: '/graduates', label: 'Graduation List', icon: GraduationCap },
     { path: '/ledger', label: 'Revenue Ledger', icon: BookOpen },
     { path: '/settings', label: 'Settings', icon: Settings },
   ];

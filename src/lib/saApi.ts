@@ -144,6 +144,45 @@ export interface SAAccessCode {
   claimed_at: string | null;
   expires_at: string;
   created_at: string;
+  store_name?: string | null;
+  store_slug?: string | null;
+  store_whatsapp?: string | null;
+  owner_email?: string | null;
+  owner_name?: string | null;
+}
+
+export interface SAGraduate {
+  id: string;
+  cohort_id: string;
+  code: string;
+  graduate_name: string | null;
+  graduate_phone: string | null;
+  graduate_email: string | null;
+  course: string | null;
+  status: 'issued' | 'redeemed' | 'expired' | 'revoked';
+  store_id: string | null;
+  claimed_at: string | null;
+  expires_at: string;
+  created_at: string;
+  // Institution & Cohort
+  institution_id: string;
+  institution_name: string;
+  institution_slug: string;
+  institution_logo: string | null;
+  cohort_name: string;
+  cohort_year: number;
+  // Aligned Store
+  store_name: string | null;
+  store_slug: string | null;
+  store_whatsapp: string | null;
+  store_is_sponsored: boolean | null;
+  store_subscription_status: string | null;
+  store_sponsored_expires_at: string | null;
+  store_created_at: string | null;
+  // Aligned Owner
+  owner_id: string | null;
+  owner_email: string | null;
+  owner_name: string | null;
 }
 
 export interface SALedgerEntry {
@@ -282,6 +321,16 @@ export const saApi = {
 
   getAccessCodes: (cohortId: string) =>
     saRequest<SAAccessCode[]>(`/api/superadmin/cohorts/${cohortId}/access-codes`),
+
+  getGraduates: (params?: { institution_id?: string; cohort_id?: string; status?: string; search?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.institution_id) q.set('institution_id', params.institution_id);
+    if (params?.cohort_id) q.set('cohort_id', params.cohort_id);
+    if (params?.status) q.set('status', params.status);
+    if (params?.search) q.set('search', params.search);
+    const qs = q.toString();
+    return saRequest<SAGraduate[]>(`/api/superadmin/graduates${qs ? `?${qs}` : ''}`);
+  },
 
   importGraduates: (
     cohortId: string,
