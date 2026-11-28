@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   saApi,
+  MAIN_SITE_URL,
   type SAInstitution,
   type SACohort,
   type SAAccessCode,
@@ -11,7 +12,7 @@ import {
   GraduationCap, Plus, ChevronRight, RefreshCw, Users, Key,
   CheckCircle, XCircle,
   TrendingUp, Building2, ArrowLeft, Copy, Trash2, Upload, Eye, EyeOff,
-  ToggleLeft, ToggleRight
+  ToggleLeft, ToggleRight, Share2, ExternalLink, FileSpreadsheet, RotateCcw, Ban
 } from 'lucide-react';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -66,7 +67,9 @@ export function SuperAdminInstitutions() {
   const [showNewCohort, setShowNewCohort] = useState(false);
   const [showGenerateCodes, setShowGenerateCodes] = useState(false);
   const [showImportCSV, setShowImportCSV] = useState(false);
+  const [showShareForm, setShowShareForm] = useState(false);
   const [showCodes, setShowCodes] = useState(false);
+  const [selectedCodeIds, setSelectedCodeIds] = useState<Set<string>>(new Set());
 
   // ── Forms ──
   const [institutionForm, setInstitutionForm] = useState({
@@ -76,6 +79,8 @@ export function SuperAdminInstitutions() {
     name: '', year: new Date().getFullYear(), graduation_date: '', access_code_prefix: '',
   });
   const [generateCount, setGenerateCount] = useState(50);
+  const [importMode, setImportMode] = useState<'gsheet' | 'csv'>('gsheet');
+  const [sheetUrl, setSheetUrl] = useState('');
   const [csvText, setCsvText] = useState('');
   const [generatedSample, setGeneratedSample] = useState<string[]>([]);
 
@@ -210,6 +215,90 @@ export function SuperAdminInstitutions() {
     } finally {
       setActionLoading(null);
     }
+  };
+
+  // ── Import Google Sheet ───────────────────────────────────────────────────
+  const handleImportGSheet = async () => {
+    if (!selectedCohort || !sheetUrl.trim()) {
+      showToast('Google Sheet URL is required', 'err'); return;
+    }
+    setActionLoading('import-gsheet');
+    try {
+      const result = await saApi.importGraduatesFromGSheet(selectedCohort.id, sheetUrl.trim());
+      const skippedMsg = result.skipped_duplicates ? `, ${result.skipped_duplicates} duplicates skipped` : '';
+      showToast(`Imported ${result.created} graduates${skippedMsg}`);
+      setShowImportCSV(false);
+      setSheetUrl('');
+      await loadAccessCodes();
+    } catch (e: any) {
+      showToast(e.message, 'err');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // ── Selection & Bulk Actions ──────────────────────────────────────────────
+  const toggleSelectCode = (id: string) => {
+    setSelectedCodeIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedCodeIds.size === accessCodes.length) {
+      setSelectedCodeIds(new Set());
+    } else {
+      setSelectedCodeIds(new Set(accessCodes.map(c => c.id)));
+    }
+  };
+
+  const handleBulkAction = async (action: 'delete' | 'revoke' | 'restore') => {
+    const ids = Array.from(selectedCodeIds);
+    if (ids.length === 0) return;
+
+    const label = action === 'delete' ? 'DELETE' : action === 'revoke' ? 'REVOKE' : 'RESTORE';
+    if (!confirm(`${label} ${ids.length} selected access code(s)?${action === 'delete' ? ' This permanently removes them.' : ''}`)) return;
+
+    setActionLoading(`bulk-${action}`);
+    try {
+      const res = await saApi.bulkAccessCodeAction(ids, action);
+      setSelectedCodeIds(new Set());
+      showToast(`${res.affected} code(s) ${action === 'delete' ? 'deleted' : action === 'revoke' ? 'revoked' : 'restored'}`);
+      await loadAccessCodes();
+    } catch (e: any) {
+      showToast(e.message, 'err');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleDeleteSingle = async (code: SAAccessCode) => {
+    if (!confirm(`Delete access code ${code.code} permanently?`)) return;
+    setActionLoading(`delete-${code.id}`);
+    try {
+      await saApi.bulkAccessCodeAction([code.id], 'delete');
+      setAccessCodes(prev => prev.filter(c => c.id !== code.id));
+      setSelectedCodeIds(prev => {
+        const next = new Set(prev);
+        next.delete(code.id);
+        return next;
+      });
+      showToast(`Code ${code.code} deleted`);
+    } catch (e: any) {
+      showToast(e.message, 'err');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleCopySelectedCodes = () => {
+    const selected = accessCodes.filter(c => selectedCodeIds.has(c.id)).map(c => c.code);
+    if (selected.length === 0) return;
+    navigator.clipboard.writeText(selected.join('\n'));
+    showToast(`Copied ${selected.length} code(s)`);
   };
 
   // ── Revoke Code ───────────────────────────────────────────────────────────
@@ -583,15 +672,63 @@ export function SuperAdminInstitutions() {
             <h1 className="text-2xl font-black text-slate-900">{selectedCohort.name}</h1>
             <p className="text-sm text-slate-500 font-medium">Year {selectedCohort.year}{selectedCohort.graduation_date ? ` · Graduated ${new Date(selectedCohort.graduation_date).toLocaleDateString()}` : ''}</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setShowShareForm(v => !v)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 text-xs font-bold cursor-pointer transition-colors shadow-xs">
+              <Share2 className="w-3.5 h-3.5 text-emerald-600" /> Share Intake Form
+            </button>
             <button onClick={() => setShowImportCSV(true)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold cursor-pointer transition-colors shadow-xs">
-              <Upload className="w-3.5 h-3.5 text-slate-500" /> Import CSV
+              <Upload className="w-3.5 h-3.5 text-slate-500" /> Import / Google Sheet
             </button>
             <button onClick={() => setShowGenerateCodes(true)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition-colors shadow-xs">
               <Key className="w-3.5 h-3.5 text-emerald-400" /> Generate Codes
             </button>
           </div>
         </div>
+
+        {/* Shareable Graduate Intake Form Banner */}
+        {showShareForm && (
+          <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-5 space-y-3 shadow-xs">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <h3 className="text-sm font-black text-emerald-950 flex items-center gap-2">
+                  <Share2 className="w-4 h-4 text-emerald-600" /> Shareable Graduate Intake Form
+                </h3>
+                <p className="text-xs text-emerald-800/80 mt-0.5">
+                  Send this link to graduates in <strong>{selectedCohort.name}</strong>. When they fill it out, their access code is created automatically and appears below.
+                </p>
+              </div>
+              <button onClick={() => setShowShareForm(false)} className="text-xs font-bold text-emerald-700 hover:text-emerald-900 cursor-pointer">
+                Close
+              </button>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+              <input
+                type="text"
+                readOnly
+                value={`${MAIN_SITE_URL}/graduate-form/${selectedCohort.id}`}
+                className="flex-1 bg-white border border-emerald-200 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-800 select-all focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(`${MAIN_SITE_URL}/graduate-form/${selectedCohort.id}`);
+                  showToast('Intake form link copied!');
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors shrink-0"
+              >
+                <Copy className="w-3.5 h-3.5" /> Copy Link
+              </button>
+              <a
+                href={`${MAIN_SITE_URL}/graduate-form/${selectedCohort.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-emerald-200 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition-colors shrink-0"
+              >
+                <ExternalLink className="w-3.5 h-3.5" /> Open
+              </a>
+            </div>
+          </div>
+        )}
 
         {/* Sample codes from last generation */}
         {generatedSample.length > 0 && (
@@ -643,45 +780,120 @@ export function SuperAdminInstitutions() {
           )}
 
           {showCodes && accessCodes.length > 0 && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/80">
-                    {['Code', 'Graduate', 'Course', 'Status', 'Expires', 'Claimed', ''].map(h => (
-                      <th key={h} className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {accessCodes.map(code => (
-                    <tr key={code.id} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="px-4 py-3">
-                        <button onClick={() => { navigator.clipboard.writeText(code.code); showToast(`Copied ${code.code}`); }}
-                          className="font-mono text-xs text-slate-900 font-bold hover:text-emerald-600 cursor-pointer flex items-center gap-1 group">
-                          {code.code} <Copy className="w-3 h-3 opacity-0 group-hover:opacity-60 transition-opacity" />
-                        </button>
-                      </td>
-                      <td className="px-4 py-3 text-slate-800 text-xs font-semibold">{code.graduate_name || <span className="text-slate-400">—</span>}</td>
-                      <td className="px-4 py-3 text-slate-500 text-xs">{code.course || '—'}</td>
-                      <td className="px-4 py-3"><StatusPill status={code.status} /></td>
-                      <td className="px-4 py-3 text-slate-500 text-xs">{new Date(code.expires_at).toLocaleDateString()}</td>
-                      <td className="px-4 py-3 text-slate-500 text-xs">{code.claimed_at ? new Date(code.claimed_at).toLocaleDateString() : '—'}</td>
-                      <td className="px-4 py-3 text-right">
-                        {code.status !== 'revoked' && (
-                          <button
-                            onClick={() => handleRevoke(code)}
-                            disabled={actionLoading === `revoke-${code.id}`}
-                            className="text-slate-400 hover:text-rose-600 cursor-pointer transition-colors disabled:opacity-30 p-1"
-                            title="Revoke code"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </td>
+            <div>
+              {selectedCodeIds.size > 0 && (
+                <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between flex-wrap gap-3">
+                  <span className="text-xs font-bold">
+                    {selectedCodeIds.size} code{selectedCodeIds.size === 1 ? '' : 's'} selected
+                  </span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      onClick={handleCopySelectedCodes}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold cursor-pointer transition-colors"
+                    >
+                      <Copy className="w-3.5 h-3.5" /> Copy
+                    </button>
+                    <button
+                      onClick={() => handleBulkAction('revoke')}
+                      disabled={actionLoading === 'bulk-revoke'}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-bold cursor-pointer transition-colors disabled:opacity-50"
+                    >
+                      <Ban className="w-3.5 h-3.5" /> Revoke
+                    </button>
+                    <button
+                      onClick={() => handleBulkAction('restore')}
+                      disabled={actionLoading === 'bulk-restore'}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 text-xs font-bold cursor-pointer transition-colors disabled:opacity-50"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" /> Restore
+                    </button>
+                    <button
+                      onClick={() => handleBulkAction('delete')}
+                      disabled={actionLoading === 'bulk-delete'}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer transition-colors disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Delete
+                    </button>
+                    <button
+                      onClick={() => setSelectedCodeIds(new Set())}
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-100 bg-slate-50/80">
+                      <th className="pl-4 pr-2 py-3 w-10 text-left">
+                        <input
+                          type="checkbox"
+                          checked={accessCodes.length > 0 && selectedCodeIds.size === accessCodes.length}
+                          onChange={toggleSelectAll}
+                          className="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
+                          title="Select all codes"
+                        />
+                      </th>
+                      {['Code', 'Graduate', 'Course', 'Status', 'Expires', 'Claimed', ''].map(h => (
+                        <th key={h} className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500">{h}</th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {accessCodes.map(code => {
+                      const isSelected = selectedCodeIds.has(code.id);
+                      return (
+                        <tr key={code.id} className={`transition-colors ${isSelected ? 'bg-emerald-50/50' : 'hover:bg-slate-50/60'}`}>
+                          <td className="pl-4 pr-2 py-3">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleSelectCode(code.id)}
+                              className="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 cursor-pointer"
+                            />
+                          </td>
+                          <td className="px-4 py-3">
+                            <button onClick={() => { navigator.clipboard.writeText(code.code); showToast(`Copied ${code.code}`); }}
+                              className="font-mono text-xs text-slate-900 font-bold hover:text-emerald-600 cursor-pointer flex items-center gap-1 group">
+                              {code.code} <Copy className="w-3 h-3 opacity-0 group-hover:opacity-60 transition-opacity" />
+                            </button>
+                          </td>
+                          <td className="px-4 py-3 text-slate-800 text-xs font-semibold">{code.graduate_name || <span className="text-slate-400">—</span>}</td>
+                          <td className="px-4 py-3 text-slate-500 text-xs">{code.course || '—'}</td>
+                          <td className="px-4 py-3"><StatusPill status={code.status} /></td>
+                          <td className="px-4 py-3 text-slate-500 text-xs">{new Date(code.expires_at).toLocaleDateString()}</td>
+                          <td className="px-4 py-3 text-slate-500 text-xs">{code.claimed_at ? new Date(code.claimed_at).toLocaleDateString() : '—'}</td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              {code.status !== 'revoked' && (
+                                <button
+                                  onClick={() => handleRevoke(code)}
+                                  disabled={actionLoading === `revoke-${code.id}`}
+                                  className="text-slate-400 hover:text-amber-600 cursor-pointer transition-colors disabled:opacity-30 p-1"
+                                  title="Revoke code"
+                                >
+                                  <Ban className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              <button
+                                onClick={() => handleDeleteSingle(code)}
+                                disabled={actionLoading === `delete-${code.id}`}
+                                className="text-slate-400 hover:text-rose-600 cursor-pointer transition-colors disabled:opacity-30 p-1"
+                                title="Delete code"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>
@@ -711,32 +923,80 @@ export function SuperAdminInstitutions() {
           </div>
         )}
 
-        {/* Import CSV Modal */}
+        {/* Import Graduates Modal (Google Sheet or CSV) */}
         {showImportCSV && (
           <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setShowImportCSV(false)}>
             <div className="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-lg space-y-4 shadow-2xl" onClick={e => e.stopPropagation()}>
-              <h3 className="text-lg font-black text-slate-900">Import Graduates via CSV</h3>
-              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                <p className="text-[11px] text-slate-700 font-mono font-bold">name,phone,email,course</p>
-                <p className="text-[11px] text-slate-500 font-mono">Kofi Mensah,0244123456,kofi@email.com,Computer Science</p>
-                <p className="text-[11px] text-slate-500 font-mono">Ama Boateng,0208765432,,Business Admin</p>
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-lg font-black text-slate-900">Import Graduates</h3>
+                <div className="flex bg-slate-100 p-1 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setImportMode('gsheet')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors flex items-center gap-1.5 ${importMode === 'gsheet' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" /> Google Sheet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImportMode('csv')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors flex items-center gap-1.5 ${importMode === 'csv' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                  >
+                    <Upload className="w-3.5 h-3.5" /> Paste CSV
+                  </button>
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Paste CSV (with header row)</label>
-                <textarea
-                  value={csvText}
-                  onChange={e => setCsvText(e.target.value)}
-                  rows={8}
-                  placeholder="name,phone,email,course&#10;Kofi Mensah,0244123456,..."
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-mono placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 resize-none transition-all"
-                />
-              </div>
-              <div className="flex gap-2">
-                <button onClick={() => setShowImportCSV(false)} className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200 cursor-pointer transition-colors">Cancel</button>
-                <button onClick={handleImportCSV} disabled={actionLoading === 'import' || !csvText.trim()} className="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer transition-colors shadow-xs disabled:opacity-50">
-                  {actionLoading === 'import' ? 'Importing…' : 'Import Graduates'}
-                </button>
-              </div>
+
+              {importMode === 'gsheet' ? (
+                <>
+                  <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-1.5">
+                    <p className="text-xs font-bold text-emerald-900">Sync from a Google Form / Google Sheet</p>
+                    <p className="text-[11px] text-emerald-800/80">
+                      Paste your Google Sheet link (including a Google Form response sheet). Make sure Share is set to <strong>"Anyone with the link can view"</strong>. Columns supported: <code className="font-mono font-bold">name, phone, email, course</code>.
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Google Sheet URL</label>
+                    <input
+                      type="url"
+                      value={sheetUrl}
+                      onChange={e => setSheetUrl(e.target.value)}
+                      placeholder="https://docs.google.com/spreadsheets/d/..."
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={() => setShowImportCSV(false)} className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200 cursor-pointer transition-colors">Cancel</button>
+                    <button onClick={handleImportGSheet} disabled={actionLoading === 'import-gsheet' || !sheetUrl.trim()} className="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer transition-colors shadow-xs disabled:opacity-50">
+                      {actionLoading === 'import-gsheet' ? 'Syncing Sheet…' : 'Import from Sheet'}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <p className="text-[11px] text-slate-700 font-mono font-bold">name,phone,email,course</p>
+                    <p className="text-[11px] text-slate-500 font-mono">Kofi Mensah,0244123456,kofi@email.com,Computer Science</p>
+                    <p className="text-[11px] text-slate-500 font-mono">Ama Boateng,0208765432,,Business Admin</p>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Paste CSV (with header row)</label>
+                    <textarea
+                      value={csvText}
+                      onChange={e => setCsvText(e.target.value)}
+                      rows={8}
+                      placeholder="name,phone,email,course&#10;Kofi Mensah,0244123456,..."
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 font-mono placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 resize-none transition-all"
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={() => setShowImportCSV(false)} className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200 cursor-pointer transition-colors">Cancel</button>
+                    <button onClick={handleImportCSV} disabled={actionLoading === 'import' || !csvText.trim()} className="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer transition-colors shadow-xs disabled:opacity-50">
+                      {actionLoading === 'import' ? 'Importing…' : 'Import Graduates'}
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}

@@ -1,4 +1,5 @@
 const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+export const MAIN_SITE_URL = (import.meta.env.VITE_MAIN_SITE_URL || import.meta.env.VITE_API_URL || 'https://usecartsy.me').replace(/\/$/, '');
 
 export function getSaToken(): string {
   return sessionStorage.getItem('sa_token') || localStorage.getItem('sa_token') || '';
@@ -344,10 +345,22 @@ export const saApi = {
       { method: 'POST', body: JSON.stringify(data) }
     ),
 
+  importGraduatesFromGSheet: (cohortId: string, sheetUrl: string) =>
+    saRequest<{ success: boolean; total_submitted: number; created: number; skipped_duplicates: number; errors: any[] }>(
+      `/api/superadmin/cohorts/${cohortId}/graduates/import-gsheet`,
+      { method: 'POST', body: JSON.stringify({ sheet_url: sheetUrl }) }
+    ),
+
   revokeAccessCode: (codeId: string) =>
     saRequest<{ success: boolean; access_code: SAAccessCode }>(
       `/api/superadmin/access-codes/${codeId}/revoke`,
       { method: 'PATCH' }
+    ),
+
+  bulkAccessCodeAction: (ids: string[], action: 'delete' | 'revoke' | 'restore') =>
+    saRequest<{ success: boolean; action: string; affected: number }>(
+      `/api/superadmin/access-codes/bulk-action`,
+      { method: 'POST', body: JSON.stringify({ ids, action }) }
     ),
 
   getLedger: (params?: { status?: string; institution_id?: string }) => {
