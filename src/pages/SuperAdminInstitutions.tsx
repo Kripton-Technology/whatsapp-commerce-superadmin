@@ -14,7 +14,7 @@ import {
   CheckCircle, XCircle,
   TrendingUp, Building2, ArrowLeft, Copy, Trash2, Upload, Eye, EyeOff,
   ToggleLeft, ToggleRight, Share2, ExternalLink, FileSpreadsheet, RotateCcw, Ban,
-  FileText, Download, Printer
+  FileText, Download, Printer, Pencil
 } from 'lucide-react';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -67,6 +67,11 @@ export function SuperAdminInstitutions() {
   // ── Modals ──
   const [showNewInstitution, setShowNewInstitution] = useState(false);
   const [institutionStep, setInstitutionStep] = useState<1 | 2>(1);
+  const [editingInst, setEditingInst] = useState<SAInstitution | null>(null);
+  const [editInstForm, setEditInstForm] = useState({
+    name: '', contact_email: '', logo_url: '',
+    institution_pct: 45, cartsy_pct: 55, agreed_amount: '', contract_notes: '',
+  });
   const [showNewCohort, setShowNewCohort] = useState(false);
   const [showGenerateCodes, setShowGenerateCodes] = useState(false);
   const [showImportCSV, setShowImportCSV] = useState(false);
@@ -189,6 +194,67 @@ export function SuperAdminInstitutions() {
         institution_pct: 45, cartsy_pct: 55, agreed_amount: '', contract_notes: '',
       });
       showToast(`Institution "${created.name}" created`);
+    } catch (e: any) {
+      showToast(e.message, 'err');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const openEditInstitution = (inst: SAInstitution) => {
+    const instPct = Number(inst.revenue_split_pct ?? 55);
+    const cartsyPct = inst.cartsy_pct != null ? Number(inst.cartsy_pct) : 100 - instPct;
+    setEditInstForm({
+      name: inst.name || '',
+      contact_email: inst.contact_email || '',
+      logo_url: inst.logo_url || '',
+      institution_pct: instPct,
+      cartsy_pct: cartsyPct,
+      agreed_amount: inst.agreed_amount != null ? String(inst.agreed_amount) : '',
+      contract_notes: inst.contract_notes || '',
+    });
+    setEditingInst(inst);
+  };
+
+  const handleUpdateInstitution = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingInst || !editInstForm.name.trim()) {
+      showToast('Institution name is required', 'err');
+      return;
+    }
+    setActionLoading('edit-inst');
+    try {
+      const agreedAmountNum = editInstForm.agreed_amount ? Number(editInstForm.agreed_amount) : null;
+      const isAlreadySigned = Boolean(editingInst.signed_agreement_data && editingInst.agreement_signed_at);
+      const updatedLetter = !isAlreadySigned
+        ? generateAgreementText({
+            name: editInstForm.name.trim(),
+            contact_email: editInstForm.contact_email.trim() || null,
+            agreed_amount: agreedAmountNum,
+            cartsy_pct: editInstForm.cartsy_pct,
+            revenue_split_pct: editInstForm.institution_pct,
+            contract_notes: editInstForm.contract_notes.trim() || null,
+            created_at: editingInst.created_at,
+          })
+        : undefined;
+
+      const updated = await saApi.updateInstitution(editingInst.id, {
+        name: editInstForm.name.trim(),
+        contact_email: editInstForm.contact_email.trim() || null,
+        logo_url: editInstForm.logo_url.trim() || null,
+        revenue_split_pct: editInstForm.institution_pct,
+        cartsy_pct: editInstForm.cartsy_pct,
+        agreed_amount: agreedAmountNum,
+        contract_notes: editInstForm.contract_notes.trim() || null,
+        ...(updatedLetter !== undefined ? { agreement_letter: updatedLetter } : {}),
+      });
+
+      setInstitutions(prev => prev.map(i => (i.id === updated.id ? { ...i, ...updated } : i)));
+      if (selectedInstitution?.id === updated.id) {
+        setSelectedInstitution(prev => (prev ? { ...prev, ...updated } : updated));
+      }
+      setEditingInst(null);
+      showToast(`"${updated.name}" updated`);
     } catch (e: any) {
       showToast(e.message, 'err');
     } finally {
@@ -384,6 +450,137 @@ export function SuperAdminInstitutions() {
     }
   };
 
+  // ── Shared Edit Institution Modal ─────────────────────────────────────────
+  const editInstitutionModal = editingInst ? (
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+      onClick={() => setEditingInst(null)}
+    >
+      <div
+        className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-4 shadow-2xl"
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-black text-slate-900">Edit Institution</h3>
+            <p className="text-xs text-slate-500 font-mono">{editingInst.slug}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditingInst(null)}
+            className="text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+
+        <form onSubmit={handleUpdateInstitution} className="space-y-4">
+          <div className="space-y-3">
+            {[
+              { label: 'Institution Name *', key: 'name', placeholder: 'e.g. Accra Technical University' },
+              { label: 'Contact Email', key: 'contact_email', placeholder: 'admin@university.edu.gh' },
+              { label: 'Logo URL', key: 'logo_url', placeholder: 'https://…' },
+            ].map(({ label, key, placeholder }) => (
+              <div key={key}>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{label}</label>
+                <input
+                  value={(editInstForm as any)[key]}
+                  onChange={e => setEditInstForm(p => ({ ...p, [key]: e.target.value }))}
+                  placeholder={placeholder}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <p className="text-xs font-black text-slate-800 uppercase tracking-wide">Revenue Split &amp; Fee</p>
+
+            <div className="rounded-xl overflow-hidden h-6 flex text-[11px] font-black">
+              <div
+                className="bg-slate-900 text-white flex items-center justify-center transition-all truncate px-1"
+                style={{ width: `${editInstForm.cartsy_pct}%` }}
+              >
+                {editInstForm.cartsy_pct >= 15 ? `Cartsy ${editInstForm.cartsy_pct}%` : ''}
+              </div>
+              <div
+                className="bg-emerald-500 text-white flex items-center justify-center transition-all truncate px-1"
+                style={{ width: `${editInstForm.institution_pct}%` }}
+              >
+                {editInstForm.institution_pct >= 15 ? `School ${editInstForm.institution_pct}%` : ''}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Cartsy %</label>
+                <input
+                  type="number" min={0} max={100} step={0.5}
+                  value={editInstForm.cartsy_pct}
+                  onChange={e => {
+                    const v = Math.min(100, Math.max(0, Number(e.target.value)));
+                    setEditInstForm(p => ({ ...p, cartsy_pct: v, institution_pct: 100 - v }));
+                  }}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Institution %</label>
+                <input
+                  type="number" min={0} max={100} step={0.5}
+                  value={editInstForm.institution_pct}
+                  onChange={e => {
+                    const v = Math.min(100, Math.max(0, Number(e.target.value)));
+                    setEditInstForm(p => ({ ...p, institution_pct: v, cartsy_pct: 100 - v }));
+                  }}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm font-bold text-emerald-700"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Fee per Graduate (GHS)</label>
+              <input
+                type="number" min={0} step={0.01}
+                value={editInstForm.agreed_amount}
+                onChange={e => setEditInstForm(p => ({ ...p, agreed_amount: e.target.value }))}
+                placeholder="e.g. 150.00"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Deal Notes / Memo</label>
+              <textarea
+                rows={2}
+                value={editInstForm.contract_notes}
+                onChange={e => setEditInstForm(p => ({ ...p, contract_notes: e.target.value }))}
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-700 resize-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setEditingInst(null)}
+              className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={actionLoading === 'edit-inst'}
+              className="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer disabled:opacity-50"
+            >
+              {actionLoading === 'edit-inst' ? 'Saving…' : 'Save Changes'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  ) : null;
+
   // ── Render: Institution List ──────────────────────────────────────────────
   if (view === 'list') {
     return (
@@ -501,6 +698,13 @@ export function SuperAdminInstitutions() {
                             className="inline-flex items-center gap-1 text-xs text-slate-900 hover:text-emerald-600 font-bold cursor-pointer transition-colors"
                           >
                             Open <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => openEditInstitution(inst)}
+                            title="Edit Institution"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => handleDeleteInstitution(inst)}
@@ -772,6 +976,7 @@ export function SuperAdminInstitutions() {
             </div>
           </div>
         )}
+        {editInstitutionModal}
       </div>
     );
   }
@@ -807,6 +1012,12 @@ export function SuperAdminInstitutions() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => openEditInstitution(selectedInstitution)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-all cursor-pointer"
+            >
+              <Pencil className="w-4 h-4" /> Edit
+            </button>
             <button
               onClick={() => handleToggleActive(selectedInstitution)}
               disabled={actionLoading === `toggle-${selectedInstitution.id}`}
@@ -1286,6 +1497,7 @@ export function SuperAdminInstitutions() {
             </div>
           </div>
         )}
+        {editInstitutionModal}
       </div>
     );
   }
