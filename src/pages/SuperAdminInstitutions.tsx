@@ -73,7 +73,11 @@ export function SuperAdminInstitutions() {
 
   // ── Forms ──
   const [institutionForm, setInstitutionForm] = useState({
-    name: '', slug: '', contact_email: '', logo_url: '', revenue_split_pct: 55,
+    name: '', slug: '', contact_email: '', logo_url: '',
+    institution_pct: 45,  // institution's share
+    cartsy_pct: 55,       // Cartsy's share (locked to 100 - institution_pct)
+    agreed_amount: '',    // GHS fixed contract amount
+    contract_notes: '',   // deal memo
   });
   const [cohortForm, setCohortForm] = useState({
     name: '', year: new Date().getFullYear(), graduation_date: '', access_code_prefix: '',
@@ -147,12 +151,21 @@ export function SuperAdminInstitutions() {
     setActionLoading('create-inst');
     try {
       const created = await saApi.createInstitution({
-        ...institutionForm,
+        name: institutionForm.name,
         slug: institutionForm.slug.toLowerCase().replace(/\s+/g, '-'),
+        logo_url: institutionForm.logo_url || undefined,
+        contact_email: institutionForm.contact_email || undefined,
+        revenue_split_pct: institutionForm.institution_pct,
+        cartsy_pct: institutionForm.cartsy_pct,
+        agreed_amount: institutionForm.agreed_amount ? Number(institutionForm.agreed_amount) : null,
+        contract_notes: institutionForm.contract_notes || null,
       });
       setInstitutions(prev => [created, ...prev]);
       setShowNewInstitution(false);
-      setInstitutionForm({ name: '', slug: '', contact_email: '', logo_url: '', revenue_split_pct: 55 });
+      setInstitutionForm({
+        name: '', slug: '', contact_email: '', logo_url: '',
+        institution_pct: 45, cartsy_pct: 55, agreed_amount: '', contract_notes: '',
+      });
       showToast(`Institution "${created.name}" created`);
     } catch (e: any) {
       showToast(e.message, 'err');
@@ -423,7 +436,18 @@ export function SuperAdminInstitutions() {
                       <td className="px-5 py-4 text-slate-600 font-semibold">{inst.cohorts_count ?? '—'}</td>
                       <td className="px-5 py-4 text-slate-600 font-semibold">{inst.codes_total ?? '—'}</td>
                       <td className="px-5 py-4 text-slate-600 font-semibold">{inst.codes_claimed ?? '—'}</td>
-                      <td className="px-5 py-4 text-slate-700 font-bold">{inst.revenue_split_pct}%</td>
+                      <td className="px-5 py-4">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-slate-900 text-sm">{inst.revenue_split_pct}%</span>
+                          <span className="text-slate-300 text-xs">school</span>
+                          <span className="text-slate-400 text-xs">/</span>
+                          <span className="font-bold text-slate-600 text-sm">{inst.cartsy_pct ?? (100 - inst.revenue_split_pct)}%</span>
+                          <span className="text-slate-300 text-xs">us</span>
+                        </div>
+                        {inst.agreed_amount && (
+                          <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">GHS {Number(inst.agreed_amount).toLocaleString()}</p>
+                        )}
+                      </td>
                       <td className="px-5 py-4">
                         <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border ${inst.active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${inst.active ? 'bg-emerald-500' : 'bg-slate-400'}`} />
@@ -449,9 +473,11 @@ export function SuperAdminInstitutions() {
         {/* New Institution Modal */}
         {showNewInstitution && (
           <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setShowNewInstitution(false)}>
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-md space-y-4 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 w-full max-w-lg space-y-4 shadow-2xl" onClick={e => e.stopPropagation()}>
               <h3 className="text-lg font-black text-slate-900">New Institution</h3>
-              <form onSubmit={handleCreateInstitution} className="space-y-3">
+              <form onSubmit={handleCreateInstitution} className="space-y-4">
+
+                {/* Basic info */}
                 {[
                   { label: 'Institution Name *', key: 'name', placeholder: 'e.g. Accra Technical University' },
                   { label: 'Slug *', key: 'slug', placeholder: 'e.g. accra-tech-university' },
@@ -468,17 +494,116 @@ export function SuperAdminInstitutions() {
                     />
                   </div>
                 ))}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Revenue Split % (Institution's share)</label>
-                  <input
-                    type="number" min={0} max={100} step={0.5}
-                    value={institutionForm.revenue_split_pct}
-                    onChange={e => setInstitutionForm(p => ({ ...p, revenue_split_pct: Number(e.target.value) }))}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 transition-all font-semibold"
-                  />
-                  <p className="text-[11px] text-slate-500 mt-1 font-medium">Institution gets {institutionForm.revenue_split_pct}% — Cartsy keeps {100 - institutionForm.revenue_split_pct}%</p>
+
+                {/* Revenue split — two locked sliders */}
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                  <p className="text-xs font-black text-slate-800 uppercase tracking-wide">Revenue Split Agreement</p>
+
+                  {/* Visual split bar */}
+                  <div className="rounded-xl overflow-hidden h-6 flex text-[11px] font-black">
+                    <div
+                      className="bg-slate-900 text-white flex items-center justify-center transition-all"
+                      style={{ width: `${institutionForm.cartsy_pct}%` }}
+                    >
+                      Cartsy {institutionForm.cartsy_pct}%
+                    </div>
+                    <div
+                      className="bg-emerald-500 text-white flex items-center justify-center transition-all"
+                      style={{ width: `${institutionForm.institution_pct}%` }}
+                    >
+                      School {institutionForm.institution_pct}%
+                    </div>
+                  </div>
+
+                  {/* Cartsy % */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Cartsy keeps <span className="text-slate-900">{institutionForm.cartsy_pct}%</span>
+                    </label>
+                    <input
+                      type="range" min={0} max={100} step={1}
+                      value={institutionForm.cartsy_pct}
+                      onChange={e => {
+                        const v = Number(e.target.value);
+                        setInstitutionForm(p => ({ ...p, cartsy_pct: v, institution_pct: 100 - v }));
+                      }}
+                      className="w-full accent-slate-900"
+                    />
+                  </div>
+
+                  {/* Institution % */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Institution gets <span className="text-emerald-700">{institutionForm.institution_pct}%</span>
+                    </label>
+                    <input
+                      type="range" min={0} max={100} step={1}
+                      value={institutionForm.institution_pct}
+                      onChange={e => {
+                        const v = Number(e.target.value);
+                        setInstitutionForm(p => ({ ...p, institution_pct: v, cartsy_pct: 100 - v }));
+                      }}
+                      className="w-full accent-emerald-600"
+                    />
+                  </div>
+
+                  {/* Exact number inputs as override */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Cartsy % (exact)</label>
+                      <input
+                        type="number" min={0} max={100} step={0.5}
+                        value={institutionForm.cartsy_pct}
+                        onChange={e => {
+                          const v = Math.min(100, Math.max(0, Number(e.target.value)));
+                          setInstitutionForm(p => ({ ...p, cartsy_pct: v, institution_pct: 100 - v }));
+                        }}
+                        className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Institution % (exact)</label>
+                      <input
+                        type="number" min={0} max={100} step={0.5}
+                        value={institutionForm.institution_pct}
+                        onChange={e => {
+                          const v = Math.min(100, Math.max(0, Number(e.target.value)));
+                          setInstitutionForm(p => ({ ...p, institution_pct: v, cartsy_pct: 100 - v }));
+                        }}
+                        className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm font-bold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Agreed amount */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Agreed Contract Amount (GHS)
+                    </label>
+                    <input
+                      type="number" min={0} step={0.01}
+                      value={institutionForm.agreed_amount}
+                      onChange={e => setInstitutionForm(p => ({ ...p, agreed_amount: e.target.value }))}
+                      placeholder="e.g. 5000.00"
+                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1">The fixed GHS amount agreed in your partnership deal</p>
+                  </div>
+
+                  {/* Notes */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Deal Notes / Memo</label>
+                    <textarea
+                      rows={2}
+                      value={institutionForm.contract_notes}
+                      onChange={e => setInstitutionForm(p => ({ ...p, contract_notes: e.target.value }))}
+                      placeholder="e.g. Signed 2026-01, includes 100 codes per cohort, 2-year term…"
+                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900/10 resize-none"
+                    />
+                  </div>
                 </div>
-                <div className="flex gap-2 pt-2">
+
+                <div className="flex gap-2 pt-1">
                   <button type="button" onClick={() => setShowNewInstitution(false)} className="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold hover:bg-slate-200 cursor-pointer transition-colors">Cancel</button>
                   <button type="submit" disabled={actionLoading === 'create-inst'} className="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer transition-colors shadow-xs disabled:opacity-50">
                     {actionLoading === 'create-inst' ? 'Creating…' : 'Create Institution'}

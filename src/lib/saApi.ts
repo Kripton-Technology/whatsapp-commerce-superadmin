@@ -112,7 +112,14 @@ export interface SAInstitution {
   logo_url: string | null;
   contact_email: string | null;
   active: boolean;
+  /** Institution's share of revenue (%) */
   revenue_split_pct: number;
+  /** Cartsy's share of revenue (%) — always 100 - revenue_split_pct */
+  cartsy_pct: number | null;
+  /** Fixed GHS amount agreed in the partnership contract */
+  agreed_amount: number | null;
+  /** Optional notes / deal terms memo */
+  contract_notes: string | null;
   created_at: string;
   updated_at: string;
   cohorts_count?: number;
@@ -287,6 +294,9 @@ export const saApi = {
     logo_url?: string;
     contact_email?: string;
     revenue_split_pct?: number;
+    cartsy_pct?: number;
+    agreed_amount?: number | null;
+    contract_notes?: string | null;
   }) =>
     saRequest<SAInstitution>('/api/superadmin/institutions', {
       method: 'POST',
