@@ -76,7 +76,7 @@ export function SuperAdminInstitutions() {
     name: '', slug: '', contact_email: '', logo_url: '',
     institution_pct: 45,  // institution's share
     cartsy_pct: 55,       // Cartsy's share (locked to 100 - institution_pct)
-    agreed_amount: '',    // GHS fixed contract amount
+    agreed_amount: '',    // fee per graduate (GHS per person)
     contract_notes: '',   // deal memo
   });
   const [cohortForm, setCohortForm] = useState({
@@ -445,7 +445,7 @@ export function SuperAdminInstitutions() {
                           <span className="text-slate-300 text-xs">us</span>
                         </div>
                         {inst.agreed_amount && (
-                          <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">GHS {Number(inst.agreed_amount).toLocaleString()}</p>
+                          <p className="text-[11px] text-emerald-700 font-semibold mt-0.5">GH₵{Number(inst.agreed_amount).toFixed(2)}/person</p>
                         )}
                       </td>
                       <td className="px-5 py-4">
@@ -575,19 +575,47 @@ export function SuperAdminInstitutions() {
                     </div>
                   </div>
 
-                  {/* Agreed amount */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Agreed Contract Amount (GHS)
-                    </label>
-                    <input
-                      type="number" min={0} step={0.01}
-                      value={institutionForm.agreed_amount}
-                      onChange={e => setInstitutionForm(p => ({ ...p, agreed_amount: e.target.value }))}
-                      placeholder="e.g. 5000.00"
-                      className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
-                    />
-                    <p className="text-[11px] text-slate-400 mt-1">The fixed GHS amount agreed in your partnership deal</p>
+                  {/* Fee per graduate + live deal calculator */}
+                  <div className="border-t border-slate-200 pt-3 space-y-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Fee per Graduate (GHS) <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="number" min={0} step={0.01}
+                        value={institutionForm.agreed_amount}
+                        onChange={e => setInstitutionForm(p => ({ ...p, agreed_amount: e.target.value }))}
+                        placeholder="e.g. 150.00"
+                        className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                      />
+                      <p className="text-[11px] text-slate-400 mt-1">The GHS amount charged per individual graduate</p>
+                    </div>
+
+                    {/* Live per-person breakdown */}
+                    {institutionForm.agreed_amount && Number(institutionForm.agreed_amount) > 0 && (
+                      <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
+                        <p className="text-[11px] font-black text-slate-600 uppercase tracking-wide">Per Graduate Breakdown</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="bg-slate-900 rounded-lg p-2.5 text-center">
+                            <p className="text-[10px] text-slate-400 font-semibold uppercase">Cartsy gets</p>
+                            <p className="text-base font-black text-white">
+                              GH₵{((Number(institutionForm.agreed_amount) * institutionForm.cartsy_pct) / 100).toFixed(2)}
+                            </p>
+                            <p className="text-[10px] text-slate-400">{institutionForm.cartsy_pct}%</p>
+                          </div>
+                          <div className="bg-emerald-600 rounded-lg p-2.5 text-center">
+                            <p className="text-[10px] text-emerald-100 font-semibold uppercase">School gets</p>
+                            <p className="text-base font-black text-white">
+                              GH₵{((Number(institutionForm.agreed_amount) * institutionForm.institution_pct) / 100).toFixed(2)}
+                            </p>
+                            <p className="text-[10px] text-emerald-100">{institutionForm.institution_pct}%</p>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-500 text-center">
+                          per graduate · total scales with headcount
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   {/* Notes */}
@@ -678,6 +706,79 @@ export function SuperAdminInstitutions() {
             ))}
           </div>
         )}
+
+        {/* Deal Financial Summary */}
+        {selectedInstitution.agreed_amount && Number(selectedInstitution.agreed_amount) > 0 && (() => {
+          const feePerPerson = Number(selectedInstitution.agreed_amount);
+          const cartsyPct = selectedInstitution.cartsy_pct ?? (100 - selectedInstitution.revenue_split_pct);
+          const schoolPct = selectedInstitution.revenue_split_pct;
+          const totalGraduates = selectedInstitution.codes_total ?? 0;
+          const claimedGraduates = selectedInstitution.codes_claimed ?? 0;
+          const cartsyPerPerson = (feePerPerson * cartsyPct) / 100;
+          const schoolPerPerson = (feePerPerson * schoolPct) / 100;
+          const totalDeal = feePerPerson * totalGraduates;
+          const totalCartsy = cartsyPerPerson * totalGraduates;
+          const totalSchool = schoolPerPerson * totalGraduates;
+          const earnedSoFar = feePerPerson * claimedGraduates;
+          const fmt = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          return (
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-slate-900">💰 Deal Financial Summary</h2>
+                <span className="text-xs text-slate-400 font-medium">GH₵{fmt(feePerPerson)} per graduate</span>
+              </div>
+
+              {/* Per-person split */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-slate-900 rounded-xl p-3.5 text-center">
+                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">Cartsy per person</p>
+                  <p className="text-2xl font-black text-white mt-1">GH₵{fmt(cartsyPerPerson)}</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">{cartsyPct}% of GH₵{fmt(feePerPerson)}</p>
+                </div>
+                <div className="bg-emerald-600 rounded-xl p-3.5 text-center">
+                  <p className="text-[10px] text-emerald-100 font-bold uppercase tracking-wide">School per person</p>
+                  <p className="text-2xl font-black text-white mt-1">GH₵{fmt(schoolPerPerson)}</p>
+                  <p className="text-[11px] text-emerald-100 mt-0.5">{schoolPct}% of GH₵{fmt(feePerPerson)}</p>
+                </div>
+              </div>
+
+              {/* Total deal projection */}
+              {totalGraduates > 0 && (
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+                  <p className="text-[11px] font-black text-slate-600 uppercase tracking-wide">
+                    Total deal · {totalGraduates} graduates
+                  </p>
+                  <div className="flex items-end justify-between">
+                    <div>
+                      <p className="text-[11px] text-slate-500">Total deal value</p>
+                      <p className="text-xl font-black text-slate-900">GH₵{fmt(totalDeal)}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[11px] text-slate-500">Cartsy revenue</p>
+                      <p className="text-lg font-black text-slate-800">GH₵{fmt(totalCartsy)}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[11px] text-slate-500">School owes</p>
+                      <p className="text-lg font-black text-emerald-700">GH₵{fmt(totalSchool)}</p>
+                    </div>
+                  </div>
+                  {claimedGraduates > 0 && (
+                    <div className="border-t border-slate-200 pt-2 flex items-center justify-between">
+                      <p className="text-[11px] text-slate-500">{claimedGraduates} codes claimed so far</p>
+                      <p className="text-sm font-black text-slate-700">GH₵{fmt(earnedSoFar)} earned</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {selectedInstitution.contract_notes && (
+                <p className="text-xs text-slate-500 italic border-t border-slate-100 pt-3">
+                  📝 {selectedInstitution.contract_notes}
+                </p>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Cohorts */}
         <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs">
