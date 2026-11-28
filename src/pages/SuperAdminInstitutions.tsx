@@ -8,11 +8,13 @@ import {
   type SAAccessCode,
   type SAInstitutionStats,
 } from '../lib/saApi';
+import { generateAgreementText, buildPrintableAgreementHtml } from '../lib/agreementGenerator';
 import {
   GraduationCap, Plus, ChevronRight, RefreshCw, Users, Key,
   CheckCircle, XCircle,
   TrendingUp, Building2, ArrowLeft, Copy, Trash2, Upload, Eye, EyeOff,
-  ToggleLeft, ToggleRight, Share2, ExternalLink, FileSpreadsheet, RotateCcw, Ban
+  ToggleLeft, ToggleRight, Share2, ExternalLink, FileSpreadsheet, RotateCcw, Ban,
+  FileText, Download, Printer
 } from 'lucide-react';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -70,6 +72,7 @@ export function SuperAdminInstitutions() {
   const [showImportCSV, setShowImportCSV] = useState(false);
   const [showShareForm, setShowShareForm] = useState(false);
   const [showCodes, setShowCodes] = useState(false);
+  const [showAgreement, setShowAgreement] = useState(false);
   const [selectedCodeIds, setSelectedCodeIds] = useState<Set<string>>(new Set());
 
   // ── Forms ──
@@ -151,6 +154,16 @@ export function SuperAdminInstitutions() {
     }
     setActionLoading('create-inst');
     try {
+      const agreedAmountNum = institutionForm.agreed_amount ? Number(institutionForm.agreed_amount) : null;
+      const agreementText = generateAgreementText({
+        name: institutionForm.name,
+        contact_email: institutionForm.contact_email || null,
+        agreed_amount: agreedAmountNum,
+        cartsy_pct: institutionForm.cartsy_pct,
+        revenue_split_pct: institutionForm.institution_pct,
+        contract_notes: institutionForm.contract_notes || null,
+        created_at: new Date().toISOString(),
+      });
       const created = await saApi.createInstitution({
         name: institutionForm.name,
         slug: institutionForm.slug.toLowerCase().replace(/\s+/g, '-'),
@@ -158,8 +171,9 @@ export function SuperAdminInstitutions() {
         contact_email: institutionForm.contact_email || undefined,
         revenue_split_pct: institutionForm.institution_pct,
         cartsy_pct: institutionForm.cartsy_pct,
-        agreed_amount: institutionForm.agreed_amount ? Number(institutionForm.agreed_amount) : null,
+        agreed_amount: agreedAmountNum,
         contract_notes: institutionForm.contract_notes || null,
+        agreement_letter: agreementText,
       });
       setInstitutions(prev => [created, ...prev]);
       setShowNewInstitution(false);
@@ -856,6 +870,127 @@ export function SuperAdminInstitutions() {
                 <p className="text-xs text-slate-500 italic border-t border-slate-100 pt-3">
                   📝 {selectedInstitution.contract_notes}
                 </p>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* Partnership Agreement Letter */}
+        {(() => {
+          const letterText = selectedInstitution.agreement_letter || generateAgreementText(selectedInstitution);
+          const handleDownload = () => {
+            const html = buildPrintableAgreementHtml(selectedInstitution, letterText);
+            const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${selectedInstitution.slug || 'institution'}-partnership-agreement.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Agreement letter downloaded');
+          };
+          const handlePrint = () => {
+            const html = buildPrintableAgreementHtml(selectedInstitution, letterText);
+            const win = window.open('', '_blank');
+            if (!win) {
+              showToast('Please allow pop-ups to print or save as PDF', 'err');
+              return;
+            }
+            win.document.write(html);
+            win.document.close();
+            win.focus();
+            setTimeout(() => win.print(), 250);
+          };
+          const handleRegenerateAndSave = async () => {
+            setActionLoading('save-agreement');
+            try {
+              const freshText = generateAgreementText(selectedInstitution);
+              const updated = await saApi.updateInstitution(selectedInstitution.id, {
+                agreement_letter: freshText,
+              });
+              setSelectedInstitution(updated);
+              setInstitutions(prev => prev.map(i => (i.id === updated.id ? { ...i, ...updated } : i)));
+              showToast('Agreement letter saved to institution');
+            } catch (e: any) {
+              showToast(e.message, 'err');
+            } finally {
+              setActionLoading(null);
+            }
+          };
+
+          return (
+            <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs">
+              <div className="p-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                      Partnership Agreement Letter
+                      {selectedInstitution.agreement_letter ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Saved
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          Draft Ready
+                        </span>
+                      )}
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Ghana Partnership Agreement · {selectedInstitution.agreed_amount ? `GH₵${Number(selectedInstitution.agreed_amount).toFixed(2)}/graduate` : 'Fee pending'} · {selectedInstitution.cartsy_pct ?? (100 - selectedInstitution.revenue_split_pct)}% Cartsy / {selectedInstitution.revenue_split_pct}% School
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAgreement(p => !p)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    {showAgreement ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    {showAgreement ? 'Hide Letter' : 'Preview'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handlePrint}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    <Printer className="w-3.5 h-3.5" /> Print / PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownload}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition-colors shadow-xs"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Download
+                  </button>
+                  {!selectedInstitution.agreement_letter && (
+                    <button
+                      type="button"
+                      onClick={handleRegenerateAndSave}
+                      disabled={actionLoading === 'save-agreement'}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${actionLoading === 'save-agreement' ? 'animate-spin' : ''}`} />
+                      Save Letter
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {showAgreement && (
+                <div className="border-t border-slate-100 bg-slate-50 p-4 sm:p-6">
+                  <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-8 max-h-[540px] overflow-y-auto shadow-inner">
+                    <pre className="whitespace-pre-wrap font-serif text-xs sm:text-sm text-slate-800 leading-relaxed">
+                      {letterText}
+                    </pre>
+                  </div>
+                </div>
               )}
             </div>
           );

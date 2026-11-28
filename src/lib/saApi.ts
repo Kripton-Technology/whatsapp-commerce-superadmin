@@ -120,6 +120,8 @@ export interface SAInstitution {
   agreed_amount: number | null;
   /** Optional notes / deal terms memo */
   contract_notes: string | null;
+  /** Saved printable partnership agreement letter */
+  agreement_letter?: string | null;
   created_at: string;
   updated_at: string;
   cohorts_count?: number;
@@ -297,6 +299,7 @@ export const saApi = {
     cartsy_pct?: number;
     agreed_amount?: number | null;
     contract_notes?: string | null;
+    agreement_letter?: string | null;
   }) =>
     saRequest<SAInstitution>('/api/superadmin/institutions', {
       method: 'POST',
