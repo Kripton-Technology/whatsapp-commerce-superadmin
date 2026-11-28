@@ -12,6 +12,13 @@ export interface AgreementInput {
   revenue_split_pct: number; // Institution's %
   contract_notes?: string | null;
   created_at?: string;
+  school_address?: string | null;
+  head_name?: string | null;
+  head_title?: string | null;
+  programme_name?: string | null;
+  fee_collector?: string | null;
+  payment_days?: number | string | null;
+  payment_event?: string | null;
 }
 
 function fmtGHS(n: number): string {
@@ -28,6 +35,15 @@ function escapeHtml(str: string): string {
 
 export function generateAgreementText(input: AgreementInput): string {
   const schoolName = input.name?.trim() || '[SCHOOL NAME]';
+  const schoolAddress = input.school_address?.trim() || '[SCHOOL ADDRESS]';
+  const headName = input.head_name?.trim() || "[HEAD'S NAME]";
+  const headTitle = input.head_title?.trim() || '[TITLE]';
+  const programmeName = input.programme_name?.trim() || '[CAKE MAKING / CATERING / COOKING]';
+  const feeCollector = input.fee_collector?.trim() || '[INSTITUTION / PROVIDER]';
+  const hasPayDays = input.payment_days != null && String(input.payment_days).trim() !== '';
+  const paymentDays = hasPayDays ? String(input.payment_days).trim() : '[NUMBER]';
+  const paymentEvent = input.payment_event?.trim() || '[EVENT, e.g. each graduation]';
+
   const schoolPct = Number(input.revenue_split_pct ?? 55);
   const cartsyPct = input.cartsy_pct != null ? Number(input.cartsy_pct) : 100 - schoolPct;
 
@@ -49,14 +65,16 @@ export function generateAgreementText(input: AgreementInput): string {
   const blanks: string[] = [
     ...(schoolName === '[SCHOOL NAME]' ? ['[SCHOOL NAME] — Official registered name of the Institution'] : []),
     '[DATE] — Date of signing (if different from draft date)',
-    '[SCHOOL ADDRESS] — Physical and postal address of the Institution',
-    "[HEAD'S NAME] — Full name of the Institution's authorised representative",
-    '[TITLE] — Official title/role of the Institution representative (e.g. Principal, Director)',
-    '[CAKE MAKING / CATERING / COOKING] — Specific programme(s) covered under this agreement',
+    ...(schoolAddress === '[SCHOOL ADDRESS]' ? ['[SCHOOL ADDRESS] — Physical and postal address of the Institution'] : []),
+    ...(headName === "[HEAD'S NAME]" ? ["[HEAD'S NAME] — Full name of the Institution's authorised representative"] : []),
+    ...(headTitle === '[TITLE]' ? ['[TITLE] — Official title/role of the Institution representative (e.g. Principal, Director)'] : []),
+    ...(programmeName === '[CAKE MAKING / CATERING / COOKING]' ? ['[CAKE MAKING / CATERING / COOKING] — Specific programme(s) covered under this agreement'] : []),
     '[NUMBER] days before graduation — Notice period for supplying the graduate list',
     ...(feeNum == null ? ['[GHS AMOUNT] — Fee per graduate for the 6-month sponsored store'] : []),
-    '[INSTITUTION / PROVIDER] — Party responsible for collecting the graduate fee',
-    '[NUMBER] days of [EVENT, e.g. each graduation] — Payment settlement deadline and trigger event',
+    ...(feeCollector === '[INSTITUTION / PROVIDER]' ? ['[INSTITUTION / PROVIDER] — Party responsible for collecting the graduate fee'] : []),
+    ...(!hasPayDays || paymentEvent === '[EVENT, e.g. each graduation]'
+      ? [`${paymentDays} days before ${paymentEvent} — Payment settlement deadline and trigger event`]
+      : []),
     '[MOBILE MONEY / BANK TRANSFER] — Agreed payment method and account details',
     '[1 YEAR] — Initial duration of the agreement',
     '[30] days — Written notice period to terminate the agreement',
@@ -73,11 +91,11 @@ Date: ${dateStr}
 1. PARTIES
 This Partnership Agreement ("this Agreement") is made between:
 1.1 Cartsy, represented by Prince Henry, Founder (usecartsy.me), hereinafter referred to as "the Provider"; and
-1.2 ${schoolName}, of [SCHOOL ADDRESS]${emailLine}, represented by [HEAD'S NAME], [TITLE], hereinafter referred to as "the Institution".
+1.2 ${schoolName}, of ${schoolAddress}${emailLine}, represented by ${headName}, ${headTitle}, hereinafter referred to as "the Institution".
 (Each a "Party" and together "the Parties".)
 
 2. BACKGROUND
-Cartsy is an online store platform for small sellers. Customers browse a store, enter their name and delivery location, and send their order to the seller on WhatsApp. Sellers share their store link on social media such as Instagram, TikTok, and Snapchat. The Institution wishes to give each graduate of its [CAKE MAKING / CATERING / COOKING] programme a sponsored Cartsy store to help them start and grow their business.
+Cartsy is an online store platform for small sellers. Customers browse a store, enter their name and delivery location, and send their order to the seller on WhatsApp. Sellers share their store link on social media such as Instagram, TikTok, and Snapchat. The Institution wishes to give each graduate of its ${programmeName} programme a sponsored Cartsy store to help them start and grow their business.
 
 3. NUMBERED CLAUSES
 
@@ -103,7 +121,7 @@ For each graduate fee, the Provider receives ${cartsyPct}% and the Institution r
    +-----------------------------------+--------------+------------------+
 
 5. Collection and Payment
-The [INSTITUTION / PROVIDER] collects the fee. The other Party's share shall be paid within [NUMBER] days of [EVENT, e.g. each graduation], by [MOBILE MONEY / BANK TRANSFER]. The Provider will send a clear statement listing the graduates and corresponding amounts.
+The ${feeCollector} collects the fee. The other Party's share shall be paid ${paymentDays} days before ${paymentEvent}, by [MOBILE MONEY / BANK TRANSFER]. The Provider will send a clear statement listing the graduates and corresponding amounts.
 
 6. After 6 Months
 After the 6-month sponsored period ends, each graduate may choose to continue on the Provider's standard monthly plan or stop using the service. This is strictly between the graduate and the Provider, and the Institution has no further financial or administrative obligation.
@@ -144,8 +162,8 @@ Title: Founder, Cartsy (usecartsy.me)
 Signature: _______________________________     Date: ___________________
 
 FOR THE INSTITUTION (${schoolName})
-Name: [HEAD'S NAME]
-Title: [TITLE]
+Name: ${headName}
+Title: ${headTitle}
 Signature: _______________________________     Date: ___________________
 
 WITNESSES
@@ -163,6 +181,15 @@ ${blanks.map((b, i) => `${i + 1}. ${b}`).join('\n')}
 
 export function buildPrintableAgreementHtml(input: AgreementInput, customText?: string | null): string {
   const schoolName = input.name?.trim() || '[SCHOOL NAME]';
+  const schoolAddress = input.school_address?.trim() || '[SCHOOL ADDRESS]';
+  const headName = input.head_name?.trim() || "[HEAD'S NAME]";
+  const headTitle = input.head_title?.trim() || '[TITLE]';
+  const programmeName = input.programme_name?.trim() || '[CAKE MAKING / CATERING / COOKING]';
+  const feeCollector = input.fee_collector?.trim() || '[INSTITUTION / PROVIDER]';
+  const hasPayDays = input.payment_days != null && String(input.payment_days).trim() !== '';
+  const paymentDays = hasPayDays ? String(input.payment_days).trim() : '[NUMBER]';
+  const paymentEvent = input.payment_event?.trim() || '[EVENT, e.g. each graduation]';
+
   const schoolPct = Number(input.revenue_split_pct ?? 55);
   const cartsyPct = input.cartsy_pct != null ? Number(input.cartsy_pct) : 100 - schoolPct;
   const hasFee = input.agreed_amount != null && Number(input.agreed_amount) > 0;
@@ -210,14 +237,16 @@ export function buildPrintableAgreementHtml(input: AgreementInput, customText?: 
   const blanks: string[] = [
     ...(schoolName === '[SCHOOL NAME]' ? ['<strong>[SCHOOL NAME]</strong> — Official registered name of the Institution'] : []),
     '<strong>[DATE]</strong> — Exact date of signing (if different from draft date)',
-    '<strong>[SCHOOL ADDRESS]</strong> — Physical and postal address of the Institution',
-    "<strong>[HEAD'S NAME]</strong> — Full name of the Institution's authorised representative",
-    '<strong>[TITLE]</strong> — Official title/role of the Institution representative (e.g. Principal, Director)',
-    '<strong>[CAKE MAKING / CATERING / COOKING]</strong> — Specific programme(s) covered under this agreement',
+    ...(schoolAddress === '[SCHOOL ADDRESS]' ? ['<strong>[SCHOOL ADDRESS]</strong> — Physical and postal address of the Institution'] : []),
+    ...(headName === "[HEAD'S NAME]" ? ["<strong>[HEAD'S NAME]</strong> — Full name of the Institution's authorised representative"] : []),
+    ...(headTitle === '[TITLE]' ? ['<strong>[TITLE]</strong> — Official title/role of the Institution representative (e.g. Principal, Director)'] : []),
+    ...(programmeName === '[CAKE MAKING / CATERING / COOKING]' ? ['<strong>[CAKE MAKING / CATERING / COOKING]</strong> — Specific programme(s) covered under this agreement'] : []),
     '<strong>[NUMBER] days before graduation</strong> — Notice period for supplying the graduate list',
     ...(feeNum == null ? ['<strong>[GHS AMOUNT]</strong> — Fee per graduate for the 6-month sponsored store'] : []),
-    '<strong>[INSTITUTION / PROVIDER]</strong> — Party responsible for collecting the graduate fee',
-    '<strong>[NUMBER] days of [EVENT, e.g. each graduation]</strong> — Payment settlement deadline and trigger event',
+    ...(feeCollector === '[INSTITUTION / PROVIDER]' ? ['<strong>[INSTITUTION / PROVIDER]</strong> — Party responsible for collecting the graduate fee'] : []),
+    ...(!hasPayDays || paymentEvent === '[EVENT, e.g. each graduation]'
+      ? [`<strong>${escapeHtml(paymentDays)} days before ${escapeHtml(paymentEvent)}</strong> — Payment settlement deadline and trigger event`]
+      : []),
     '<strong>[MOBILE MONEY / BANK TRANSFER]</strong> — Agreed payment method and account details',
     '<strong>[1 YEAR]</strong> — Initial duration of the agreement',
     '<strong>[30] days</strong> — Written notice period to terminate the agreement',
@@ -397,10 +426,10 @@ export function buildPrintableAgreementHtml(input: AgreementInput, customText?: 
   <h2>Parties</h2>
   <p>This Partnership Agreement ("this Agreement") is entered into between:</p>
   <p><strong>1. Cartsy</strong>, represented by <strong>Prince Henry, Founder</strong> (usecartsy.me), hereinafter referred to as <strong>"the Provider"</strong>; and</p>
-  <p><strong>2. ${escapeHtml(schoolName)}</strong>, of <span class="blank">[SCHOOL ADDRESS]</span>${emailHtml}, represented by <span class="blank">[HEAD'S NAME]</span>, <span class="blank">[TITLE]</span>, hereinafter referred to as <strong>"the Institution"</strong>.</p>
+  <p><strong>2. ${escapeHtml(schoolName)}</strong>, of ${schoolAddress === '[SCHOOL ADDRESS]' ? '<span class="blank">[SCHOOL ADDRESS]</span>' : `<strong>${escapeHtml(schoolAddress)}</strong>`}${emailHtml}, represented by ${headName === "[HEAD'S NAME]" ? '<span class="blank">[HEAD\'S NAME]</span>' : `<strong>${escapeHtml(headName)}</strong>`}, ${headTitle === '[TITLE]' ? '<span class="blank">[TITLE]</span>' : `<strong>${escapeHtml(headTitle)}</strong>`}, hereinafter referred to as <strong>"the Institution"</strong>.</p>
 
   <h2>Background</h2>
-  <p>Cartsy is an online store platform for small sellers. Customers browse a store, enter their name and delivery location, and send their order to the seller on WhatsApp. Sellers share their store link on social media such as Instagram, TikTok, and Snapchat. The Institution wishes to give each graduate of its <span class="blank">[CAKE MAKING / CATERING / COOKING]</span> programme a sponsored Cartsy store.</p>
+  <p>Cartsy is an online store platform for small sellers. Customers browse a store, enter their name and delivery location, and send their order to the seller on WhatsApp. Sellers share their store link on social media such as Instagram, TikTok, and Snapchat. The Institution wishes to give each graduate of its ${programmeName === '[CAKE MAKING / CATERING / COOKING]' ? '<span class="blank">[CAKE MAKING / CATERING / COOKING]</span>' : `<strong>${escapeHtml(programmeName)}</strong>`} programme a sponsored Cartsy store.</p>
 
   <h2>Terms and Conditions</h2>
 
@@ -440,7 +469,7 @@ export function buildPrintableAgreementHtml(input: AgreementInput, customText?: 
     </tbody>
   </table>
 
-  <div class="clause"><span class="clause-title">5. Collection and Payment:</span> The <span class="blank">[INSTITUTION / PROVIDER]</span> collects the fee. The other Party's share is paid within <span class="blank">[NUMBER]</span> days of <span class="blank">[EVENT, e.g. each graduation]</span>, by <span class="blank">[MOBILE MONEY / BANK TRANSFER]</span>. The Provider sends a statement listing graduates and amounts.</div>
+  <div class="clause"><span class="clause-title">5. Collection and Payment:</span> The ${feeCollector === '[INSTITUTION / PROVIDER]' ? '<span class="blank">[INSTITUTION / PROVIDER]</span>' : `<strong>${escapeHtml(feeCollector)}</strong>`} collects the fee. The other Party's share is paid ${!hasPayDays ? '<span class="blank">[NUMBER]</span>' : `<strong>${escapeHtml(paymentDays)}</strong>`} days before ${paymentEvent === '[EVENT, e.g. each graduation]' ? '<span class="blank">[EVENT, e.g. each graduation]</span>' : `<strong>${escapeHtml(paymentEvent)}</strong>`}, by <span class="blank">[MOBILE MONEY / BANK TRANSFER]</span>. The Provider sends a statement listing graduates and amounts.</div>
 
   <div class="clause"><span class="clause-title">6. After 6 Months:</span> Each graduate may continue on the Provider's normal monthly plan or stop. This is between the graduate and the Provider, and the Institution has no obligation.</div>
 
@@ -473,8 +502,8 @@ export function buildPrintableAgreementHtml(input: AgreementInput, customText?: 
     <div class="sig-box">
       <h3>For the Institution</h3>
       <p><strong>Institution:</strong> ${escapeHtml(schoolName)}</p>
-      <p><strong>Name:</strong> <span class="blank">[HEAD'S NAME]</span></p>
-      <p><strong>Title:</strong> <span class="blank">[TITLE]</span></p>
+      <p><strong>Name:</strong> ${headName === "[HEAD'S NAME]" ? '<span class="blank">[HEAD\'S NAME]</span>' : escapeHtml(headName)}</p>
+      <p><strong>Title:</strong> ${headTitle === '[TITLE]' ? '<span class="blank">[TITLE]</span>' : escapeHtml(headTitle)}</p>
       <div class="sig-line">Signature &amp; Date</div>
     </div>
   </div>

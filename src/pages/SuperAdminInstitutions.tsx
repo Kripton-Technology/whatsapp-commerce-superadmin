@@ -71,6 +71,8 @@ export function SuperAdminInstitutions() {
   const [editInstForm, setEditInstForm] = useState({
     name: '', contact_email: '', logo_url: '',
     institution_pct: 45, cartsy_pct: 55, agreed_amount: '', contract_notes: '',
+    school_address: '', head_name: '', head_title: '', programme_name: '',
+    fee_collector: 'Institution', payment_days: '7', payment_event: 'each graduation',
   });
   const [showNewCohort, setShowNewCohort] = useState(false);
   const [showGenerateCodes, setShowGenerateCodes] = useState(false);
@@ -92,6 +94,13 @@ export function SuperAdminInstitutions() {
     cartsy_pct: 55,       // Cartsy's share (locked to 100 - institution_pct)
     agreed_amount: '',    // fee per graduate (GHS per person)
     contract_notes: '',   // deal memo
+    school_address: '',
+    head_name: '',
+    head_title: '',
+    programme_name: '',
+    fee_collector: 'Institution',
+    payment_days: '7',
+    payment_event: 'each graduation',
   });
   const [cohortForm, setCohortForm] = useState({
     name: '', year: new Date().getFullYear(), graduation_date: '', access_code_prefix: '',
@@ -166,6 +175,7 @@ export function SuperAdminInstitutions() {
     setActionLoading('create-inst');
     try {
       const agreedAmountNum = institutionForm.agreed_amount ? Number(institutionForm.agreed_amount) : null;
+      const paymentDaysNum = institutionForm.payment_days !== '' ? Number(institutionForm.payment_days) : null;
       const agreementText = generateAgreementText({
         name: institutionForm.name,
         contact_email: institutionForm.contact_email || null,
@@ -173,6 +183,13 @@ export function SuperAdminInstitutions() {
         cartsy_pct: institutionForm.cartsy_pct,
         revenue_split_pct: institutionForm.institution_pct,
         contract_notes: institutionForm.contract_notes || null,
+        school_address: institutionForm.school_address || null,
+        head_name: institutionForm.head_name || null,
+        head_title: institutionForm.head_title || null,
+        programme_name: institutionForm.programme_name || null,
+        fee_collector: institutionForm.fee_collector || null,
+        payment_days: paymentDaysNum,
+        payment_event: institutionForm.payment_event || null,
         created_at: new Date().toISOString(),
       });
       const created = await saApi.createInstitution({
@@ -185,6 +202,13 @@ export function SuperAdminInstitutions() {
         agreed_amount: agreedAmountNum,
         contract_notes: institutionForm.contract_notes || null,
         agreement_letter: agreementText,
+        school_address: institutionForm.school_address || null,
+        head_name: institutionForm.head_name || null,
+        head_title: institutionForm.head_title || null,
+        programme_name: institutionForm.programme_name || null,
+        fee_collector: institutionForm.fee_collector || null,
+        payment_days: paymentDaysNum,
+        payment_event: institutionForm.payment_event || null,
       });
       setInstitutions(prev => [created, ...prev]);
       setShowNewInstitution(false);
@@ -192,6 +216,8 @@ export function SuperAdminInstitutions() {
       setInstitutionForm({
         name: '', slug: '', contact_email: '', logo_url: '',
         institution_pct: 45, cartsy_pct: 55, agreed_amount: '', contract_notes: '',
+        school_address: '', head_name: '', head_title: '', programme_name: '',
+        fee_collector: 'Institution', payment_days: '7', payment_event: 'each graduation',
       });
       showToast(`Institution "${created.name}" created`);
     } catch (e: any) {
@@ -212,6 +238,13 @@ export function SuperAdminInstitutions() {
       cartsy_pct: cartsyPct,
       agreed_amount: inst.agreed_amount != null ? String(inst.agreed_amount) : '',
       contract_notes: inst.contract_notes || '',
+      school_address: inst.school_address || '',
+      head_name: inst.head_name || '',
+      head_title: inst.head_title || '',
+      programme_name: inst.programme_name || '',
+      fee_collector: inst.fee_collector || 'Institution',
+      payment_days: inst.payment_days != null ? String(inst.payment_days) : '7',
+      payment_event: inst.payment_event || 'each graduation',
     });
     setEditingInst(inst);
   };
@@ -225,6 +258,7 @@ export function SuperAdminInstitutions() {
     setActionLoading('edit-inst');
     try {
       const agreedAmountNum = editInstForm.agreed_amount ? Number(editInstForm.agreed_amount) : null;
+      const paymentDaysNum = editInstForm.payment_days !== '' ? Number(editInstForm.payment_days) : null;
       const isAlreadySigned = Boolean(editingInst.signed_agreement_data && editingInst.agreement_signed_at);
       const updatedLetter = !isAlreadySigned
         ? generateAgreementText({
@@ -234,6 +268,13 @@ export function SuperAdminInstitutions() {
             cartsy_pct: editInstForm.cartsy_pct,
             revenue_split_pct: editInstForm.institution_pct,
             contract_notes: editInstForm.contract_notes.trim() || null,
+            school_address: editInstForm.school_address.trim() || null,
+            head_name: editInstForm.head_name.trim() || null,
+            head_title: editInstForm.head_title.trim() || null,
+            programme_name: editInstForm.programme_name.trim() || null,
+            fee_collector: editInstForm.fee_collector || null,
+            payment_days: paymentDaysNum,
+            payment_event: editInstForm.payment_event.trim() || null,
             created_at: editingInst.created_at,
           })
         : undefined;
@@ -246,6 +287,13 @@ export function SuperAdminInstitutions() {
         cartsy_pct: editInstForm.cartsy_pct,
         agreed_amount: agreedAmountNum,
         contract_notes: editInstForm.contract_notes.trim() || null,
+        school_address: editInstForm.school_address.trim() || null,
+        head_name: editInstForm.head_name.trim() || null,
+        head_title: editInstForm.head_title.trim() || null,
+        programme_name: editInstForm.programme_name.trim() || null,
+        fee_collector: editInstForm.fee_collector || null,
+        payment_days: paymentDaysNum,
+        payment_event: editInstForm.payment_event.trim() || null,
         ...(updatedLetter !== undefined ? { agreement_letter: updatedLetter } : {}),
       });
 
@@ -557,6 +605,60 @@ export function SuperAdminInstitutions() {
                 onChange={e => setEditInstForm(p => ({ ...p, contract_notes: e.target.value }))}
                 className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-700 resize-none"
               />
+            </div>
+
+            {/* Agreement Details */}
+            <div className="border-t border-slate-200 pt-3 space-y-2.5">
+              <p className="text-[11px] font-black text-slate-700 uppercase tracking-wide">Agreement Details (Auto-fills Letter)</p>
+              <input
+                value={editInstForm.school_address}
+                onChange={e => setEditInstForm(p => ({ ...p, school_address: e.target.value }))}
+                placeholder="School Address (e.g. East Legon, Accra)"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  value={editInstForm.head_name}
+                  onChange={e => setEditInstForm(p => ({ ...p, head_name: e.target.value }))}
+                  placeholder="Head's Full Name"
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900"
+                />
+                <input
+                  value={editInstForm.head_title}
+                  onChange={e => setEditInstForm(p => ({ ...p, head_title: e.target.value }))}
+                  placeholder="Title (e.g. Principal)"
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900"
+                />
+              </div>
+              <input
+                value={editInstForm.programme_name}
+                onChange={e => setEditInstForm(p => ({ ...p, programme_name: e.target.value }))}
+                placeholder="Programme (e.g. Cake Making / Catering / Cooking)"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900"
+              />
+              <div className="grid grid-cols-3 gap-2">
+                <select
+                  value={editInstForm.fee_collector}
+                  onChange={e => setEditInstForm(p => ({ ...p, fee_collector: e.target.value }))}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs text-slate-900"
+                >
+                  <option value="Institution">Institution collects</option>
+                  <option value="Provider">Provider collects</option>
+                </select>
+                <input
+                  type="number" min={0}
+                  value={editInstForm.payment_days}
+                  onChange={e => setEditInstForm(p => ({ ...p, payment_days: e.target.value }))}
+                  placeholder="Days before"
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs text-slate-900"
+                />
+                <input
+                  value={editInstForm.payment_event}
+                  onChange={e => setEditInstForm(p => ({ ...p, payment_event: e.target.value }))}
+                  placeholder="Event (e.g. graduation)"
+                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs text-slate-900"
+                />
+              </div>
             </div>
           </div>
 
@@ -950,6 +1052,81 @@ export function SuperAdminInstitutions() {
                           placeholder="e.g. Signed 2026-01, includes 100 codes per cohort, 2-year term…"
                           className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-900/10 resize-none"
                         />
+                      </div>
+
+                      {/* Agreement Details (Auto-fills Agreement Letter) */}
+                      <div className="border-t border-slate-200 pt-3 space-y-2.5">
+                        <p className="text-[11px] font-black text-slate-700 uppercase tracking-wide">Agreement Details (Auto-fills Letter)</p>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">School Address</label>
+                          <input
+                            value={institutionForm.school_address}
+                            onChange={e => setInstitutionForm(p => ({ ...p, school_address: e.target.value }))}
+                            placeholder="e.g. P.O. Box 123, East Legon, Accra"
+                            className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 mb-1">Head&apos;s Name</label>
+                            <input
+                              value={institutionForm.head_name}
+                              onChange={e => setInstitutionForm(p => ({ ...p, head_name: e.target.value }))}
+                              placeholder="e.g. Madam Abena Mensah"
+                              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 mb-1">Title</label>
+                            <input
+                              value={institutionForm.head_title}
+                              onChange={e => setInstitutionForm(p => ({ ...p, head_title: e.target.value }))}
+                              placeholder="e.g. Principal / Director"
+                              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                            />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-slate-600 mb-1">Programme</label>
+                          <input
+                            value={institutionForm.programme_name}
+                            onChange={e => setInstitutionForm(p => ({ ...p, programme_name: e.target.value }))}
+                            placeholder="e.g. Cake Making / Catering / Cooking"
+                            className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 mb-1">Who Collects Fee</label>
+                            <select
+                              value={institutionForm.fee_collector}
+                              onChange={e => setInstitutionForm(p => ({ ...p, fee_collector: e.target.value }))}
+                              className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                            >
+                              <option value="Institution">Institution</option>
+                              <option value="Provider">Provider (Cartsy)</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 mb-1">Days Paid Before Event</label>
+                            <input
+                              type="number" min={0}
+                              value={institutionForm.payment_days}
+                              onChange={e => setInstitutionForm(p => ({ ...p, payment_days: e.target.value }))}
+                              placeholder="e.g. 7"
+                              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-600 mb-1">Event</label>
+                            <input
+                              value={institutionForm.payment_event}
+                              onChange={e => setInstitutionForm(p => ({ ...p, payment_event: e.target.value }))}
+                              placeholder="e.g. each graduation"
+                              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                            />
+                          </div>
+                        </div>
                       </div>
                     </div>
 

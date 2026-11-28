@@ -138,6 +138,13 @@ export interface SAInstitution {
   agreement_signed_by?: string | null;
   /** Timestamp when signed copy was confirmed & saved */
   agreement_signed_at?: string | null;
+  school_address?: string | null;
+  head_name?: string | null;
+  head_title?: string | null;
+  programme_name?: string | null;
+  fee_collector?: string | null;
+  payment_days?: number | null;
+  payment_event?: string | null;
   created_at: string;
   updated_at: string;
   cohorts_count?: number;
@@ -316,6 +323,13 @@ export const saApi = {
     agreed_amount?: number | null;
     contract_notes?: string | null;
     agreement_letter?: string | null;
+    school_address?: string | null;
+    head_name?: string | null;
+    head_title?: string | null;
+    programme_name?: string | null;
+    fee_collector?: string | null;
+    payment_days?: number | null;
+    payment_event?: string | null;
   }) =>
     saRequest<SAInstitution>('/api/superadmin/institutions', {
       method: 'POST',
