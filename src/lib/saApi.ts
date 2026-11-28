@@ -101,6 +101,12 @@ export interface SAStats {
   on_hold_stores: number;
   total_products: number;
   total_categories: number;
+  confirmed_gross_revenue?: number;
+  confirmed_cartsy_revenue?: number;
+  confirmed_institution_revenue?: number;
+  pending_ledger_revenue?: number;
+  paid_ledger_count?: number;
+  pending_ledger_count?: number;
 }
 
 // ── Phase 2 Types ────────────────────────────────────────────────────────────
@@ -122,6 +128,16 @@ export interface SAInstitution {
   contract_notes: string | null;
   /** Saved printable partnership agreement letter */
   agreement_letter?: string | null;
+  /** Whether the agreement draft has been verified before signing */
+  agreement_verified?: boolean;
+  /** Uploaded signed agreement file (base64 data URL) */
+  signed_agreement_data?: string | null;
+  /** Original filename of uploaded signed agreement */
+  signed_agreement_name?: string | null;
+  /** Signer name / confirmation */
+  agreement_signed_by?: string | null;
+  /** Timestamp when signed copy was confirmed & saved */
+  agreement_signed_at?: string | null;
   created_at: string;
   updated_at: string;
   cohorts_count?: number;
@@ -312,6 +328,11 @@ export const saApi = {
       body: JSON.stringify(data),
     }),
 
+  deleteInstitution: (id: string) =>
+    saRequest<{ success: boolean; id: string }>(`/api/superadmin/institutions/${id}`, {
+      method: 'DELETE',
+    }),
+
   getInstitutionStats: (id: string) =>
     saRequest<SAInstitutionStats>(`/api/superadmin/institutions/${id}/stats`),
 
@@ -383,6 +404,9 @@ export const saApi = {
 
   payLedgerEntry: (id: string) =>
     saRequest<SALedgerEntry>(`/api/superadmin/ledger/${id}/pay`, { method: 'PATCH' }),
+
+  unpayLedgerEntry: (id: string) =>
+    saRequest<SALedgerEntry>(`/api/superadmin/ledger/${id}/unpay`, { method: 'PATCH' }),
 
   generateLedger: (period_start: string, period_end: string) =>
     saRequest<{ created: number; total_stores: number }>('/api/superadmin/ledger/generate', {

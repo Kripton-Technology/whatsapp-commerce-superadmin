@@ -73,6 +73,11 @@ export function SuperAdminInstitutions() {
   const [showShareForm, setShowShareForm] = useState(false);
   const [showCodes, setShowCodes] = useState(false);
   const [showAgreement, setShowAgreement] = useState(false);
+  const [editingAgreement, setEditingAgreement] = useState(false);
+  const [agreementDraft, setAgreementDraft] = useState('');
+  const [signedByName, setSignedByName] = useState('');
+  const [signedFileData, setSignedFileData] = useState<string | null>(null);
+  const [signedFileName, setSignedFileName] = useState<string | null>(null);
   const [selectedCodeIds, setSelectedCodeIds] = useState<Set<string>>(new Set());
 
   // ── Forms ──
@@ -149,6 +154,7 @@ export function SuperAdminInstitutions() {
   // ── Create Institution ────────────────────────────────────────────────────
   const handleCreateInstitution = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (institutionStep !== 2) return;
     if (!institutionForm.name || !institutionForm.slug) {
       showToast('Name and slug are required', 'err'); return;
     }
@@ -183,6 +189,24 @@ export function SuperAdminInstitutions() {
         institution_pct: 45, cartsy_pct: 55, agreed_amount: '', contract_notes: '',
       });
       showToast(`Institution "${created.name}" created`);
+    } catch (e: any) {
+      showToast(e.message, 'err');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleDeleteInstitution = async (inst: SAInstitution) => {
+    if (!confirm(`Delete "${inst.name}"? This will permanently remove the institution, its cohorts, and all access codes.`)) return;
+    setActionLoading(`delete-inst-${inst.id}`);
+    try {
+      await saApi.deleteInstitution(inst.id);
+      setInstitutions(prev => prev.filter(i => i.id !== inst.id));
+      if (selectedInstitution?.id === inst.id) {
+        setSelectedInstitution(null);
+        setView('list');
+      }
+      showToast(`Institution "${inst.name}" deleted`);
     } catch (e: any) {
       showToast(e.message, 'err');
     } finally {
@@ -471,12 +495,22 @@ export function SuperAdminInstitutions() {
                         </span>
                       </td>
                       <td className="px-5 py-4 text-right">
-                        <button
-                          onClick={() => openInstitution(inst)}
-                          className="inline-flex items-center gap-1 text-xs text-slate-900 hover:text-emerald-600 font-bold cursor-pointer transition-colors"
-                        >
-                          Open <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="inline-flex items-center gap-2 justify-end">
+                          <button
+                            onClick={() => openInstitution(inst)}
+                            className="inline-flex items-center gap-1 text-xs text-slate-900 hover:text-emerald-600 font-bold cursor-pointer transition-colors"
+                          >
+                            Open <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteInstitution(inst)}
+                            disabled={actionLoading === `delete-inst-${inst.id}`}
+                            title="Delete Institution"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer disabled:opacity-40"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -563,6 +597,7 @@ export function SuperAdminInstitutions() {
                         Cancel
                       </button>
                       <button
+                        key="step1-next"
                         type="button"
                         onClick={() => {
                           if (!institutionForm.name.trim() || !institutionForm.slug.trim()) {
@@ -723,6 +758,7 @@ export function SuperAdminInstitutions() {
                         <ArrowLeft className="w-4 h-4" /> Back
                       </button>
                       <button
+                        key="step2-submit"
                         type="submit"
                         disabled={actionLoading === 'create-inst'}
                         className="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer transition-colors shadow-xs disabled:opacity-50"
@@ -770,14 +806,23 @@ export function SuperAdminInstitutions() {
               <p className="text-sm text-slate-500 font-medium">{selectedInstitution.contact_email || 'No contact email'}</p>
             </div>
           </div>
-          <button
-            onClick={() => handleToggleActive(selectedInstitution)}
-            disabled={actionLoading === `toggle-${selectedInstitution.id}`}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold border transition-all cursor-pointer ${selectedInstitution.active ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}`}
-          >
-            {selectedInstitution.active ? <ToggleRight className="w-4 h-4 text-rose-600" /> : <ToggleLeft className="w-4 h-4 text-emerald-600" />}
-            {selectedInstitution.active ? 'Deactivate' : 'Activate'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => handleToggleActive(selectedInstitution)}
+              disabled={actionLoading === `toggle-${selectedInstitution.id}`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold border transition-all cursor-pointer ${selectedInstitution.active ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}`}
+            >
+              {selectedInstitution.active ? <ToggleRight className="w-4 h-4 text-rose-600" /> : <ToggleLeft className="w-4 h-4 text-emerald-600" />}
+              {selectedInstitution.active ? 'Deactivate' : 'Activate'}
+            </button>
+            <button
+              onClick={() => handleDeleteInstitution(selectedInstitution)}
+              disabled={actionLoading === `delete-inst-${selectedInstitution.id}`}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-bold border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 transition-all cursor-pointer disabled:opacity-50"
+            >
+              <Trash2 className="w-4 h-4" /> Delete
+            </button>
+          </div>
         </div>
 
         {/* Stats */}
@@ -878,6 +923,9 @@ export function SuperAdminInstitutions() {
         {/* Partnership Agreement Letter */}
         {(() => {
           const letterText = selectedInstitution.agreement_letter || generateAgreementText(selectedInstitution);
+          const isVerified = Boolean(selectedInstitution.agreement_verified);
+          const isSigned = Boolean(selectedInstitution.signed_agreement_data && selectedInstitution.agreement_signed_at);
+
           const handleDownload = () => {
             const html = buildPrintableAgreementHtml(selectedInstitution, letterText);
             const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
@@ -891,6 +939,7 @@ export function SuperAdminInstitutions() {
             URL.revokeObjectURL(url);
             showToast('Agreement letter downloaded');
           };
+
           const handlePrint = () => {
             const html = buildPrintableAgreementHtml(selectedInstitution, letterText);
             const win = window.open('', '_blank');
@@ -903,21 +952,81 @@ export function SuperAdminInstitutions() {
             win.focus();
             setTimeout(() => win.print(), 250);
           };
-          const handleRegenerateAndSave = async () => {
-            setActionLoading('save-agreement');
+
+          const handleVerifyLetter = async () => {
+            setActionLoading('verify-agreement');
             try {
-              const freshText = generateAgreementText(selectedInstitution);
+              const textToSave = editingAgreement ? agreementDraft : letterText;
               const updated = await saApi.updateInstitution(selectedInstitution.id, {
-                agreement_letter: freshText,
+                agreement_letter: textToSave,
+                agreement_verified: true,
               });
               setSelectedInstitution(updated);
               setInstitutions(prev => prev.map(i => (i.id === updated.id ? { ...i, ...updated } : i)));
-              showToast('Agreement letter saved to institution');
+              setEditingAgreement(false);
+              showToast('Agreement letter verified & saved');
             } catch (e: any) {
               showToast(e.message, 'err');
             } finally {
               setActionLoading(null);
             }
+          };
+
+          const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            if (file.size > 4 * 1024 * 1024) {
+              showToast('File must be under 4 MB', 'err');
+              return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+              setSignedFileData(String(reader.result || ''));
+              setSignedFileName(file.name);
+            };
+            reader.readAsDataURL(file);
+          };
+
+          const handleConfirmSigned = async () => {
+            if (!signedFileData || !signedFileName) {
+              showToast('Please upload the signed agreement file first', 'err');
+              return;
+            }
+            if (!signedByName.trim()) {
+              showToast('Please enter the signer name to confirm', 'err');
+              return;
+            }
+            setActionLoading('sign-agreement');
+            try {
+              const updated = await saApi.updateInstitution(selectedInstitution.id, {
+                agreement_letter: editingAgreement ? agreementDraft : letterText,
+                agreement_verified: true,
+                signed_agreement_data: signedFileData,
+                signed_agreement_name: signedFileName,
+                agreement_signed_by: signedByName.trim(),
+                agreement_signed_at: new Date().toISOString(),
+              });
+              setSelectedInstitution(updated);
+              setInstitutions(prev => prev.map(i => (i.id === updated.id ? { ...i, ...updated } : i)));
+              setSignedFileData(null);
+              setSignedFileName(null);
+              setSignedByName('');
+              showToast('Signed agreement confirmed & saved!');
+            } catch (e: any) {
+              showToast(e.message, 'err');
+            } finally {
+              setActionLoading(null);
+            }
+          };
+
+          const handleDownloadSigned = () => {
+            if (!selectedInstitution.signed_agreement_data) return;
+            const a = document.createElement('a');
+            a.href = selectedInstitution.signed_agreement_data;
+            a.download = selectedInstitution.signed_agreement_name || `${selectedInstitution.slug}-signed-agreement`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
           };
 
           return (
@@ -928,15 +1037,19 @@ export function SuperAdminInstitutions() {
                     <FileText className="w-5 h-5" />
                   </div>
                   <div>
-                    <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <h2 className="text-sm font-bold text-slate-900 flex flex-wrap items-center gap-2">
                       Partnership Agreement Letter
-                      {selectedInstitution.agreement_letter ? (
+                      {isSigned ? (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          Saved
+                          Signed &amp; Confirmed
+                        </span>
+                      ) : isVerified ? (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                          Verified · Awaiting Signed Copy
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                          Draft Ready
+                          Unverified Draft
                         </span>
                       )}
                     </h2>
@@ -953,7 +1066,7 @@ export function SuperAdminInstitutions() {
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition-colors"
                   >
                     {showAgreement ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    {showAgreement ? 'Hide Letter' : 'Preview'}
+                    {showAgreement ? 'Hide Letter' : 'Preview & Verify'}
                   </button>
                   <button
                     type="button"
@@ -967,29 +1080,118 @@ export function SuperAdminInstitutions() {
                     onClick={handleDownload}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition-colors shadow-xs"
                   >
-                    <Download className="w-3.5 h-3.5" /> Download
+                    <Download className="w-3.5 h-3.5" /> Download Draft
                   </button>
-                  {!selectedInstitution.agreement_letter && (
+                </div>
+              </div>
+
+              {/* Verify + Upload Signed Copy Workflow */}
+              <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-slate-600">
+                    <span className="font-bold text-slate-800">Step 1:</span> Review &amp; verify the draft letter before sending for signature.
+                  </div>
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={handleRegenerateAndSave}
-                      disabled={actionLoading === 'save-agreement'}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors disabled:opacity-50"
+                      onClick={() => {
+                        if (!editingAgreement) {
+                          setAgreementDraft(letterText);
+                          setShowAgreement(true);
+                        }
+                        setEditingAgreement(p => !p);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
                     >
-                      <RefreshCw className={`w-3.5 h-3.5 ${actionLoading === 'save-agreement' ? 'animate-spin' : ''}`} />
-                      Save Letter
+                      {editingAgreement ? 'Cancel Edit' : 'Edit Draft'}
                     </button>
+                    <button
+                      type="button"
+                      onClick={handleVerifyLetter}
+                      disabled={actionLoading === 'verify-agreement'}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors disabled:opacity-50 ${isVerified && !editingAgreement ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-blue-600 hover:bg-blue-700 text-white'}`}
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      {actionLoading === 'verify-agreement' ? 'Verifying…' : isVerified && !editingAgreement ? 'Verified ✓' : 'Verify & Save Draft'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Step 2: Upload Signed Copy & Confirm */}
+                <div className="border-t border-slate-200/80 pt-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs text-slate-600">
+                      <span className="font-bold text-slate-800">Step 2:</span> Upload the signed agreement copy (PDF or image) and confirm to save.
+                    </div>
+                    {isSigned && (
+                      <button
+                        type="button"
+                        onClick={handleDownloadSigned}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Download Signed Copy ({selectedInstitution.signed_agreement_name})
+                      </button>
+                    )}
+                  </div>
+
+                  {isSigned && (
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 text-xs text-emerald-800 flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        Signed by <strong>{selectedInstitution.agreement_signed_by}</strong> on{' '}
+                        {new Date(selectedInstitution.agreement_signed_at!).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </span>
+                      <span className="font-mono text-[11px]">{selectedInstitution.signed_agreement_name}</span>
+                    </div>
                   )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Upload Signed File (PDF / Image)</label>
+                      <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white border border-dashed border-slate-300 hover:border-slate-400 text-xs font-semibold text-slate-700 cursor-pointer truncate">
+                        <Upload className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <span className="truncate">{signedFileName || (isSigned ? 'Replace signed file…' : 'Choose signed file…')}</span>
+                        <input type="file" accept=".pdf,image/*" onChange={handleFilePick} className="hidden" />
+                      </label>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Confirmed / Signed By</label>
+                      <input
+                        type="text"
+                        value={signedByName}
+                        onChange={e => setSignedByName(e.target.value)}
+                        placeholder="e.g. Dr. Kwame Mensah (Principal)"
+                        className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleConfirmSigned}
+                      disabled={actionLoading === 'sign-agreement' || !signedFileData || !signedByName.trim()}
+                      className="py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors disabled:opacity-40 flex items-center justify-center gap-1.5"
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" />
+                      {actionLoading === 'sign-agreement' ? 'Saving…' : 'Confirm & Save Signed'}
+                    </button>
+                  </div>
                 </div>
               </div>
 
               {showAgreement && (
                 <div className="border-t border-slate-100 bg-slate-50 p-4 sm:p-6">
-                  <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-8 max-h-[540px] overflow-y-auto shadow-inner">
-                    <pre className="whitespace-pre-wrap font-serif text-xs sm:text-sm text-slate-800 leading-relaxed">
-                      {letterText}
-                    </pre>
-                  </div>
+                  {editingAgreement ? (
+                    <textarea
+                      rows={18}
+                      value={agreementDraft}
+                      onChange={e => setAgreementDraft(e.target.value)}
+                      className="w-full bg-white border border-slate-300 rounded-xl p-4 font-serif text-xs sm:text-sm text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                    />
+                  ) : (
+                    <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-8 max-h-[540px] overflow-y-auto shadow-inner">
+                      <pre className="whitespace-pre-wrap font-serif text-xs sm:text-sm text-slate-800 leading-relaxed">
+                        {letterText}
+                      </pre>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

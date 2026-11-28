@@ -116,6 +116,32 @@ export function SuperAdminDashboard() {
         </div>
       )}
 
+      {/* Confirmed Institution Revenue (only counts Paid ledger entries) */}
+      {!loading && (
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center">
+              <CreditCard className="w-5 h-5 text-emerald-700" />
+            </div>
+            <div>
+              <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Confirmed Institution Revenue (Paid)</p>
+              <p className="text-2xl font-black text-slate-900 font-display">
+                GH₵{(stats?.confirmed_cartsy_revenue ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {stats?.paid_ledger_count ?? 0} confirmed paid · GH₵{(stats?.pending_ledger_revenue ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} unpaid/pending
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/ledger"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+          >
+            Manage Revenue Ledger <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
+
       {/* On Hold Alert if any */}
       {(stats?.on_hold_stores || 0) > 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4 flex items-center gap-3">

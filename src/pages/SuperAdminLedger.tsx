@@ -60,12 +60,26 @@ export function SuperAdminLedger() {
   useEffect(() => { load(); }, [filterStatus, filterInstitution]);
 
   const handlePay = async (entry: SALedgerEntry) => {
-    if (!confirm(`Mark GH₵${Number(entry.amount_institution).toFixed(2)} as paid to ${entry.institution_name || 'institution'}?`)) return;
+    if (!confirm(`Confirm that ${entry.institution_name || 'this institution'} has paid GH₵${Number(entry.amount_total).toFixed(2)}? This will count toward Dashboard revenue.`)) return;
     setActionLoading(`pay-${entry.id}`);
     try {
       const updated = await saApi.payLedgerEntry(entry.id);
-      setEntries(prev => prev.map(e => e.id === entry.id ? updated : e));
-      showToast('Payment recorded');
+      setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, ...updated } : e));
+      showToast('Payment confirmed — added to Dashboard revenue');
+    } catch (e: any) {
+      showToast(e.message, 'err');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleUnpay = async (entry: SALedgerEntry) => {
+    if (!confirm(`Mark this entry for ${entry.institution_name || 'institution'} as Unpaid? It will be removed from Dashboard revenue.`)) return;
+    setActionLoading(`unpay-${entry.id}`);
+    try {
+      const updated = await saApi.unpayLedgerEntry(entry.id);
+      setEntries(prev => prev.map(e => e.id === entry.id ? { ...e, ...updated } : e));
+      showToast('Marked as unpaid');
     } catch (e: any) {
       showToast(e.message, 'err');
     } finally {
@@ -87,9 +101,9 @@ export function SuperAdminLedger() {
     }
   };
 
-  const totalPending = entries.filter(e => e.status === 'pending').reduce((a, e) => a + Number(e.amount_institution), 0);
-  const totalPaid = entries.filter(e => e.status === 'paid').reduce((a, e) => a + Number(e.amount_institution), 0);
-  const totalGross = entries.reduce((a, e) => a + Number(e.amount_total), 0);
+  const totalPending = entries.filter(e => e.status === 'pending').reduce((a, e) => a + Number(e.amount_total), 0);
+  const totalPaid = entries.filter(e => e.status === 'paid').reduce((a, e) => a + Number(e.amount_cartsy), 0);
+  const totalGross = entries.filter(e => e.status === 'paid').reduce((a, e) => a + Number(e.amount_total), 0);
 
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-6">
@@ -111,9 +125,9 @@ export function SuperAdminLedger() {
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { label: 'Pending Payouts', value: `GH₵${totalPending.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50 border-amber-100' },
-          { label: 'Total Paid Out', value: `GH₵${totalPaid.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-100' },
-          { label: 'Total Gross Revenue', value: `GH₵${totalGross.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, icon: TrendingUp, color: 'text-indigo-600', bg: 'bg-indigo-50 border-indigo-100' },
+          { label: 'Unpaid / Pending', value: `GH₵${totalPending.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50 border-amber-100' },
+          { label: 'Confirmed Cartsy Revenue', value: `GH₵${totalPaid.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-100' },
+          { label: 'Confirmed Gross (Paid)', value: `GH₵${totalGross.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, icon: TrendingUp, color: 'text-indigo-600', bg: 'bg-indigo-50 border-indigo-100' },
         ].map(s => (
           <div key={s.label} className="bg-white border border-slate-200/80 rounded-2xl p-5 flex items-center gap-4 shadow-xs">
             <div className={`w-11 h-11 rounded-xl flex items-center justify-center border ${s.bg}`}>
@@ -137,7 +151,7 @@ export function SuperAdminLedger() {
             className="bg-transparent text-xs text-slate-700 font-semibold focus:outline-none cursor-pointer"
           >
             <option value="">All Statuses</option>
-            <option value="pending">Pending</option>
+            <option value="pending">Unpaid / Pending</option>
             <option value="paid">Paid</option>
           </select>
         </div>
@@ -194,22 +208,34 @@ export function SuperAdminLedger() {
                     <td className="px-5 py-4">
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border ${entry.status === 'paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
                         {entry.status === 'paid' ? <CheckCircle className="w-3 h-3 text-emerald-600" /> : <Clock className="w-3 h-3 text-amber-600" />}
-                        {entry.status === 'paid' ? 'Paid' : 'Pending'}
+                        {entry.status === 'paid' ? 'Paid' : 'Unpaid'}
                       </span>
                     </td>
                     <td className="px-5 py-4 text-right">
-                      {entry.status === 'pending' && (
-                        <button
-                          onClick={() => handlePay(entry)}
-                          disabled={actionLoading === `pay-${entry.id}`}
-                          className="text-xs text-slate-900 hover:text-emerald-600 font-bold cursor-pointer transition-colors disabled:opacity-30 p-1"
-                        >
-                          {actionLoading === `pay-${entry.id}` ? 'Saving…' : 'Mark Paid'}
-                        </button>
-                      )}
-                      {entry.status === 'paid' && entry.paid_at && (
-                        <span className="text-[11px] text-slate-400 font-medium">{new Date(entry.paid_at).toLocaleDateString()}</span>
-                      )}
+                      <div className="inline-flex items-center gap-2 justify-end">
+                        {entry.status === 'pending' ? (
+                          <button
+                            onClick={() => handlePay(entry)}
+                            disabled={actionLoading === `pay-${entry.id}`}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors disabled:opacity-30"
+                          >
+                            {actionLoading === `pay-${entry.id}` ? 'Saving…' : 'Confirm Paid'}
+                          </button>
+                        ) : (
+                          <>
+                            {entry.paid_at && (
+                              <span className="text-[11px] text-slate-400 font-medium">{new Date(entry.paid_at).toLocaleDateString()}</span>
+                            )}
+                            <button
+                              onClick={() => handleUnpay(entry)}
+                              disabled={actionLoading === `unpay-${entry.id}`}
+                              className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold cursor-pointer transition-colors disabled:opacity-30"
+                            >
+                              {actionLoading === `unpay-${entry.id}` ? 'Saving…' : 'Unpaid'}
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
