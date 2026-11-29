@@ -347,6 +347,11 @@ export const saApi = {
       method: 'DELETE',
     }),
 
+  deleteInstitutionAgreement: (id: string) =>
+    saRequest<SAInstitution>(`/api/superadmin/institutions/${id}/agreement`, {
+      method: 'DELETE',
+    }),
+
   getInstitutionStats: (id: string) =>
     saRequest<SAInstitutionStats>(`/api/superadmin/institutions/${id}/stats`),
 

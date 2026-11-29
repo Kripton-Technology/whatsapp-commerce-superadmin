@@ -1310,6 +1310,7 @@ export function SuperAdminInstitutions() {
 
         {/* Partnership Agreement Letter */}
         {(() => {
+          const hasSavedLetter = Boolean(selectedInstitution.agreement_letter);
           const letterText = selectedInstitution.agreement_letter || generateAgreementText(selectedInstitution);
           const isVerified = Boolean(selectedInstitution.agreement_verified);
           const isSigned = Boolean(selectedInstitution.signed_agreement_data && selectedInstitution.agreement_signed_at);
@@ -1417,6 +1418,62 @@ export function SuperAdminInstitutions() {
             document.body.removeChild(a);
           };
 
+          const handleRegenerateLetter = async () => {
+            const msg = isSigned
+              ? 'This agreement is already signed. Regenerating will clear the old signed copy and reset verification so you can confirm the updated letter. Continue?'
+              : hasSavedLetter
+                ? 'Regenerate the agreement letter from the latest institution details and template? This will replace the current draft and reset verification so you can review and confirm it.'
+                : 'Generate and save a fresh agreement letter from the current institution details?';
+            if (!confirm(msg)) return;
+            setActionLoading('regenerate-agreement');
+            try {
+              if (isSigned) {
+                await saApi.deleteInstitutionAgreement(selectedInstitution.id);
+              }
+              const freshText = generateAgreementText(selectedInstitution);
+              const updated = await saApi.updateInstitution(selectedInstitution.id, {
+                agreement_letter: freshText,
+                agreement_verified: false,
+              });
+              setSelectedInstitution(updated);
+              setInstitutions(prev => prev.map(i => (i.id === updated.id ? { ...i, ...updated } : i)));
+              setAgreementDraft(freshText);
+              setEditingAgreement(false);
+              setShowAgreement(true);
+              if (isSigned) {
+                setSignedFileData(null);
+                setSignedFileName(null);
+                setSignedByName('');
+              }
+              showToast('Agreement letter regenerated — review & verify to confirm');
+            } catch (e: any) {
+              showToast(e.message, 'err');
+            } finally {
+              setActionLoading(null);
+            }
+          };
+
+          const handleDeleteLetter = async () => {
+            if (!confirm('Delete the saved agreement letter (and any verification or signed copy) for this institution? You can regenerate a fresh letter anytime.')) return;
+            setActionLoading('delete-agreement');
+            try {
+              const updated = await saApi.deleteInstitutionAgreement(selectedInstitution.id);
+              setSelectedInstitution(updated);
+              setInstitutions(prev => prev.map(i => (i.id === updated.id ? { ...i, ...updated } : i)));
+              setEditingAgreement(false);
+              setAgreementDraft('');
+              setShowAgreement(false);
+              setSignedFileData(null);
+              setSignedFileName(null);
+              setSignedByName('');
+              showToast('Agreement letter deleted');
+            } catch (e: any) {
+              showToast(e.message, 'err');
+            } finally {
+              setActionLoading(null);
+            }
+          };
+
           return (
             <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-xs">
               <div className="p-5 flex flex-wrap items-center justify-between gap-3">
@@ -1435,9 +1492,13 @@ export function SuperAdminInstitutions() {
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
                           Verified · Awaiting Signed Copy
                         </span>
-                      ) : (
+                      ) : hasSavedLetter ? (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                           Unverified Draft
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                          No Saved Letter
                         </span>
                       )}
                     </h2>
@@ -1456,6 +1517,28 @@ export function SuperAdminInstitutions() {
                     {showAgreement ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     {showAgreement ? 'Hide Letter' : 'Preview & Verify'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={handleRegenerateLetter}
+                    disabled={actionLoading === 'regenerate-agreement' || actionLoading === 'delete-agreement'}
+                    title="Regenerate letter from latest institution details & template"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold cursor-pointer transition-colors disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${actionLoading === 'regenerate-agreement' ? 'animate-spin' : ''}`} />
+                    {actionLoading === 'regenerate-agreement' ? 'Regenerating…' : hasSavedLetter ? 'Regenerate' : 'Generate Letter'}
+                  </button>
+                  {(hasSavedLetter || isVerified || isSigned) && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteLetter}
+                      disabled={actionLoading === 'delete-agreement' || actionLoading === 'regenerate-agreement'}
+                      title="Delete saved agreement letter"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold cursor-pointer transition-colors disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {actionLoading === 'delete-agreement' ? 'Deleting…' : 'Delete Letter'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handlePrint}
