@@ -69,7 +69,6 @@ export function generateAgreementText(input: AgreementInput): string {
     ...(headName === "[HEAD'S NAME]" ? ["[HEAD'S NAME] — Full name of the Institution's authorised representative"] : []),
     ...(headTitle === '[TITLE]' ? ['[TITLE] — Official title/role of the Institution representative (e.g. Principal, Director)'] : []),
     ...(programmeName === '[CAKE MAKING / CATERING / COOKING]' ? ['[CAKE MAKING / CATERING / COOKING] — Specific programme(s) covered under this agreement'] : []),
-    '[NUMBER] days before graduation — Notice period for supplying the graduate list',
     ...(feeNum == null ? ['[GHS AMOUNT] — Fee per graduate for the 6-month sponsored store'] : []),
     ...(feeCollector === '[INSTITUTION / PROVIDER]' ? ['[INSTITUTION / PROVIDER] — Party responsible for collecting the graduate fee'] : []),
     ...(!hasPayDays || paymentEvent === '[EVENT, e.g. each graduation]'
@@ -102,8 +101,8 @@ Cartsy is an online store platform for small sellers. Customers browse a store, 
 1. Service
 Each graduate receives a sponsored Cartsy store for six (6) months, starting on the date the graduate redeems their access code. The service includes store creation, a product catalogue, a shareable store link, order notifications, and technical support.
 
-2. Access Codes
-The Provider will issue one (1) single-use access code per graduate based on a graduate list supplied by the Institution before each graduation. The Institution must send the complete graduate list to the Provider at least [NUMBER] days before graduation.
+2. Access Codes and Graduate Intake Link
+Once the agreed payment has been received, the Provider will send the Institution a dedicated graduate intake link to share with its graduates. Each graduate must complete the form on that link with their name and details to claim their one (1) single-use access code within seven (7) days of the link being sent.
 
 3. Fee
 The fee is ${feeStr} per graduate for the 6-month sponsored store period, included in the Institution's graduation or course fees.${notesLine}
@@ -130,7 +129,7 @@ After the 6-month sponsored period ends, each graduate may choose to continue on
 This Agreement shall run for [1 YEAR] from the date of signing and may be renewed by written agreement. Either Party may end this Agreement by giving at least [30] days' written notice to the other Party. Any graduates who have already been issued access codes will keep their full 6 months of access.
 
 8. Responsibilities
-The Institution will inform students about the programme, supply accurate graduate lists on time, and support the orientation session. The Provider will run and maintain the platform, supply access codes, train graduates on setting up their stores, and provide ongoing technical support.
+The Institution will inform students about the programme, share the graduate intake link with graduates on time, and support the orientation session. The Provider will run and maintain the platform, provide the intake link and access codes upon payment, train graduates on setting up their stores, and provide ongoing technical support.
 
 9. Data and Privacy
 Each graduate owns their store content and customer data. The Institution may only view graduate names and store activation status, and will never have access to customer details or sellers' income. Both Parties shall comply with the Data Protection Act, 2012 (Act 843) of Ghana.
@@ -241,7 +240,6 @@ export function buildPrintableAgreementHtml(input: AgreementInput, customText?: 
     ...(headName === "[HEAD'S NAME]" ? ["<strong>[HEAD'S NAME]</strong> — Full name of the Institution's authorised representative"] : []),
     ...(headTitle === '[TITLE]' ? ['<strong>[TITLE]</strong> — Official title/role of the Institution representative (e.g. Principal, Director)'] : []),
     ...(programmeName === '[CAKE MAKING / CATERING / COOKING]' ? ['<strong>[CAKE MAKING / CATERING / COOKING]</strong> — Specific programme(s) covered under this agreement'] : []),
-    '<strong>[NUMBER] days before graduation</strong> — Notice period for supplying the graduate list',
     ...(feeNum == null ? ['<strong>[GHS AMOUNT]</strong> — Fee per graduate for the 6-month sponsored store'] : []),
     ...(feeCollector === '[INSTITUTION / PROVIDER]' ? ['<strong>[INSTITUTION / PROVIDER]</strong> — Party responsible for collecting the graduate fee'] : []),
     ...(!hasPayDays || paymentEvent === '[EVENT, e.g. each graduation]'
@@ -435,7 +433,7 @@ export function buildPrintableAgreementHtml(input: AgreementInput, customText?: 
 
   <div class="clause"><span class="clause-title">1. Service:</span> Each graduate receives a Cartsy store for six (6) months, starting when they redeem their access code. It includes store creation, a product catalogue, the shareable store link, order notifications, and technical support.</div>
 
-  <div class="clause"><span class="clause-title">2. Access Codes:</span> The Provider issues one (1) single-use code per graduate from a graduate list supplied by the Institution before each graduation. The Institution must send the list at least <span class="blank">[NUMBER]</span> days before graduation.</div>
+  <div class="clause"><span class="clause-title">2. Access Codes and Graduate Intake Link:</span> Once the agreed payment has been received, the Provider will send the Institution a dedicated graduate intake link to share with its graduates. Each graduate must complete the form on that link with their name and details to claim their one (1) single-use access code within <strong>seven (7) days</strong> of the link being sent.</div>
 
   <div class="clause"><span class="clause-title">3. Fee:</span> <strong>${escapeHtml(feeStr)}</strong> per graduate for 6 months, included in the Institution's graduation or course fees.</div>
   ${notesHtml}
@@ -475,7 +473,7 @@ export function buildPrintableAgreementHtml(input: AgreementInput, customText?: 
 
   <div class="clause"><span class="clause-title">7. Term:</span> <span class="blank">[1 YEAR]</span>, renewable by written agreement. Either Party may end this Agreement with <span class="blank">[30]</span> days' written notice. Graduates already given access keep their full 6 months.</div>
 
-  <div class="clause"><span class="clause-title">8. Responsibilities:</span> The Institution informs students about the programme, supplies graduate lists, and supports the orientation session. The Provider runs the platform, supplies codes, trains graduates, and gives support.</div>
+  <div class="clause"><span class="clause-title">8. Responsibilities:</span> The Institution informs students about the programme, shares the graduate intake link with graduates on time, and supports the orientation session. The Provider runs the platform, provides the intake link and access codes upon payment, trains graduates, and gives support.</div>
 
   <div class="clause"><span class="clause-title">9. Data and Privacy:</span> Each graduate owns their store and customer data. The Institution can see graduate names and store status only, never customer details or sellers' income. Both Parties follow the Ghana Data Protection Act, 2012 (Act 843).</div>
 
